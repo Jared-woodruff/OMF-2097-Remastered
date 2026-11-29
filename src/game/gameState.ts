@@ -698,6 +698,11 @@ export class GameState {
     audio.playMusic(name);
   }
 
+  /** Starts `name` unless some music plays already (the piece a scene before started goes on). */
+  playMusicIfSilent(name: string): void {
+    if (!audio.music) audio.playMusic(name);
+  }
+
   stopMusic(): void {
     audio.stopMusic();
   }
