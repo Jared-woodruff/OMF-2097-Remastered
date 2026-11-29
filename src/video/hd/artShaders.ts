@@ -258,7 +258,8 @@ in vec2 v_uv;               // native atlas coordinates of the extended backgrou
 flat in ivec4 v_p0;
 flat in ivec4 v_p1;
 uniform sampler2D u_art;    // HD background (or widescreen canvas), premultiplied, opaque
-uniform usampler2D u_atlas;
+uniform usampler2D u_atlas; // the palette indices: the atlas (the extended background), or the widescreen canvas's own
+uniform vec2 u_idxOrigin;   // where the extended background's 0,0 is in u_atlas
 uniform sampler2D u_palette;
 uniform sampler2D u_basePal;
 uniform int u_baseRow;
@@ -276,7 +277,7 @@ vec3 livePal(int i) {
 }
 int rawAt(ivec2 p) {
   p = clamp(p, ivec2(0), ivec2(u_rect.zw) - 1);
-  return int(texelFetch(u_atlas, ivec2(u_rect.xy) + p, 0).r);
+  return int(texelFetch(u_atlas, ivec2(u_idxOrigin) + p, 0).r);
 }
 void main() {
   vec2 local = v_uv - u_rect.xy;
@@ -308,4 +309,93 @@ void main() {
   }
   c = colorTransfer(c, basePal(best), livePal(best));
   o_color = vec4(c, 1.0);
+}`;
+
+/**
+ * The palette indices of a widescreen canvas (for HD_BGART_FS): the extended background's, except on the sides where
+ * the canvas is not what they show. The extended background mirrors the center onto the sides, and a painted canvas
+ * mostly continues it alike, but not everywhere: matched to the mirror's indices there, the canvas took the palette's
+ * changes of whatever the mirror put there (the Desert's sand next to its pipes kept its color through the palette's
+ * tints, in the mirrored shape of a pipe). Where none of the mirrored entries around a pixel matches the canvas, an
+ * entry is looked for among the mirrored ones nearby, then among all the background's. (The mirrored entries are kept
+ * wherever they fit: entries of alike colors, even neighbors in a ramp, can change differently in the palette's
+ * effects; the Desert's sky has some that its sunset glow moves and some that it leaves.)
+ */
+export const HD_WIDE_INDEX_FS = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp usampler2D;
+in vec2 v_uv;               // native atlas coordinates of the extended background
+flat in ivec4 v_p0;
+flat in ivec4 v_p1;
+uniform sampler2D u_art;    // the widescreen canvas, premultiplied, opaque
+uniform usampler2D u_atlas;
+uniform sampler2D u_basePal;
+uniform int u_baseRow;
+uniform usampler2D u_used;  // 256x1: 1 for the entries the original background uses
+uniform vec4 u_rect;        // extended background in the atlas: x, y, w, h
+uniform float u_extNative;  // native pixels of extension on each side of the extended background
+out uvec4 o_index;
+` + TRANSFER + `
+vec3 basePal(int i) {
+  return texelFetch(u_basePal, ivec2(clamp(i, 0, 255), u_baseRow), 0).rgb;
+}
+int rawAt(ivec2 p) {
+  p = clamp(p, ivec2(0), ivec2(u_rect.zw) - 1);
+  return int(texelFetch(u_atlas, ivec2(u_rect.xy) + p, 0).r);
+}
+// How well an entry must match the canvas to be used (a painted sky only somewhat redder than the mirrored one keeps
+// the mirror's; sand painted where the mirror has a pipe does not), and how far around a pixel other mirrored entries
+// are looked for (native pixels, every other one) before all the background's are.
+const float GOOD = 0.3;
+const int NEAR = 10;
+void main() {
+  vec2 local = v_uv - u_rect.xy;
+  ivec2 n = ivec2(floor(local));
+  int own = rawAt(n);
+  if (local.x >= u_extNative && local.x < u_rect.z - u_extNative) {
+    o_index = uvec4(uint(own), 0u, 0u, 0u);
+    return;
+  }
+  // The canvas's color over this native pixel.
+  vec3 c = vec3(0.0);
+  for (int j = 0; j < 3; j++) {
+    for (int i = 0; i < 3; i++) {
+      vec4 a = texture(u_art, (vec2(n) + (vec2(float(i), float(j)) + 0.5) / 3.0) / u_rect.zw);
+      c += a.rgb / max(a.a, 1e-4);
+    }
+  }
+  c /= 9.0;
+  // (HD_BGART_FS matches each HD pixel among the 3x3 native pixels around it)
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      if (matchDistance(c, basePal(rawAt(n + ivec2(i, j)))) <= GOOD) {
+        o_index = uvec4(uint(own), 0u, 0u, 0u);
+        return;
+      }
+    }
+  }
+  int best = own;
+  float bestD = 1e9;
+  for (int j = -NEAR; j <= NEAR; j += 2) {
+    for (int i = -NEAR; i <= NEAR; i += 2) {
+      int raw = rawAt(n + ivec2(i, j));
+      float d = matchDistance(c, basePal(raw)) + 0.03 * length(vec2(float(i), float(j))) / float(NEAR);
+      if (d < bestD) {
+        bestD = d;
+        best = raw;
+      }
+    }
+  }
+  if (bestD > GOOD) {
+    for (int k = 0; k < 256; k++) {
+      if (texelFetch(u_used, ivec2(k, 0), 0).r == 0u) continue;
+      float d = matchDistance(c, basePal(k)) + 0.03;
+      if (d < bestD) {
+        bestD = d;
+        best = k;
+      }
+    }
+  }
+  o_index = uvec4(uint(best), 0u, 0u, 0u);
 }`;

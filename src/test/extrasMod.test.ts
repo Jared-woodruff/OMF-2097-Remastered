@@ -29,7 +29,7 @@ import { loadMods, modArena, modPictured, modRobot, modRobots, modState, registe
 import { APP_VERSION } from '../platform/versionLabel';
 import { readModPackage } from '../mods/package';
 import { loadAf, loadBk } from '../resources/resources';
-import { extendedBackground } from '../video/hd/extend';
+import { extendedBackground, hasMirroredSides } from '../video/hd/extend';
 import {
   createGame, extrasPackage, hasExtras, hasGameData, HeadlessRunner, installBrowserShims, loadExtras, loadGameData, serveBundledMods,
 } from './harness';
@@ -211,8 +211,13 @@ describe.skipIf(!hasGameData || !hasExtras)('the new robots and arenas mod', () 
       for (let y = 0; y < 200; y += 37) {
         for (let x = 0; x < 320; x += 23) expect(wide.data[y * 576 + x + 128]).toBe(bk.background.data[y * 320 + x]);
       }
+      // (sides of its own: the remastered renderer matches its widescreen picture to them as they are)
+      expect(hasMirroredSides(wide)).toBe(false);
       expect(arenaName(a.index)).toBe(a.name);
     }
+    // (the original arenas' sides are mirrored: their widescreen pictures get palette indices of their own, see
+    // HD_WIDE_INDEX_FS)
+    expect(hasMirroredSides(extendedBackground(ref.background))).toBe(true);
     expect(ORIGINAL_ARENAS).toBe(5);
   });
 

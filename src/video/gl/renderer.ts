@@ -3,11 +3,11 @@ import type { FxFrame } from '../fx/types';
 import { FxPasses, type FxView } from './fxPasses';
 import { vga } from '../vga';
 import { fitRemapMatrix, fitRemaps, paletteHash, type RemapFit } from '../hd/analysis';
-import { EXT_MAX, extendedBackground } from '../hd/extend';
+import { EXT_MAX, extendedBackground, hasMirroredSides } from '../hd/extend';
 import { HD_AMBIENT_FS, HD_BG_FS, HD_BGCACHE_FS, HD_BLUR_FS, HD_BRIGHT_FS, HD_DELTA_FS, HD_DOWN_FS, HD_GLOW_ADD_FS, HD_POST_FS, HD_SHADOWRATIO_FS, HD_SPRITE_FS, HD_SPRITE_VS, HD_UP_FS } from '../hd/shaders';
 import type { Surface } from '../surface';
-import { hdAssets, type HdImage } from '../hd/assets';
-import { HD_ASSET_FS, HD_ASSET_VS, HD_BGART_FS } from '../hd/artShaders';
+import { hdAssets, type HdImage, type HdTexture } from '../hd/assets';
+import { HD_ASSET_FS, HD_ASSET_VS, HD_BGART_FS, HD_WIDE_INDEX_FS } from '../hd/artShaders';
 import { HUD_BAR_FS, HUD_BAR_VS } from '../hd/hudShaders';
 import { IndexAtlas, type AtlasRect } from './atlas';
 import { distanceFieldOf, GLYPH_MARGIN, GLYPH_RANGE, GLYPH_TEXELS, type GlyphAtlas } from '../hd/typeface';
@@ -133,6 +133,7 @@ export class GLRenderer {
   private hdAmbientProg!: Program;
   private hdAssetProg!: Program;
   private hdBgArtProg!: Program;
+  private hdWideIndexProg!: Program;
   private hudBarProg!: Program;
   private hudColors = new Float32Array(7 * 3);
   /** Frosted panels: quarter resolution blur targets, and the scissor of the 4:3 frame while it is active. */
@@ -190,6 +191,12 @@ export class GLRenderer {
   private bgCache: RenderTarget | null = null;
   /** Per-level shadow color ratios of the extended background (native resolution). */
   private bgRatio: RenderTarget | null = null;
+  /** The palette indices of the background's widescreen canvas (native resolution; see HD_WIDE_INDEX_FS), and what for. */
+  private wideIndex: RenderTarget | null = null;
+  private wideIndexKey = '';
+  private wideIndexArt: WebGLTexture | null = null;
+  /** 256x1: which palette entries the background uses (the candidates for the widescreen canvas's indices). */
+  private usedTex: WebGLTexture | null = null;
   /** Screen-space HAR shadow coverage (HD resolution). */
   private shadowTarget: RenderTarget | null = null;
   /** Remastered effects: the post-processed world image, and the robots' coverage (lighting). */
@@ -277,6 +284,7 @@ export class GLRenderer {
       this.hdAmbientProg = new Program(gl, FULLSCREEN_VS, HD_AMBIENT_FS, 'hdAmbient');
       this.hdAssetProg = new Program(gl, HD_ASSET_VS, HD_ASSET_FS, 'hdAsset');
       this.hdBgArtProg = new Program(gl, HD_SPRITE_VS, HD_BGART_FS, 'hdBgArt');
+      this.hdWideIndexProg = new Program(gl, HD_SPRITE_VS, HD_WIDE_INDEX_FS, 'hdWideIndex');
       this.hudBarProg = new Program(gl, HUD_BAR_VS, HUD_BAR_FS, 'hudBar');
       this.camProg = new Program(gl, FULLSCREEN_VS, CAMERA_FS, 'camera');
       this.frostProg = new Program(gl, FULLSCREEN_VS, FROST_FS, 'frost');
@@ -1021,6 +1029,8 @@ export class GLRenderer {
       gl.bindTexture(gl.TEXTURE_2D, this.bgCache.textures[0]);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     }
+    // (a painted widescreen canvas next to mirrored sides: the palette indices of its own)
+    const ownIndex = art?.image && art.wide && hasMirroredSides(bg) ? this.ensureWideIndex(bg, extRect, art, art.wide) : null;
     this.bgCache.bind();
     gl.disable(gl.BLEND);
     gl.colorMask(true, true, true, true);
@@ -1032,7 +1042,8 @@ export class GLRenderer {
       p.f2('u_target', w, h);
       const tex = art.wide ?? art.image;
       this.bindTex(0, tex.tex, p, 'u_art');
-      this.bindTex(1, this.atlas.tex, p, 'u_atlas');
+      this.bindTex(1, ownIndex ?? this.atlas.tex, p, 'u_atlas');
+      p.f2('u_idxOrigin', ownIndex ? 0 : extRect.x, ownIndex ? 0 : extRect.y);
       this.bindTex(2, this.paletteTex, p, 'u_palette');
       this.bindTex(3, hdAssets.basePalTex!, p, 'u_basePal');
       p.i('u_baseRow', art.entry.palette);
@@ -1076,6 +1087,52 @@ export class GLRenderer {
     this.bindTex(2, this.paletteTex, rp, 'u_palette');
     gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
     gl.bindVertexArray(null);
+  }
+
+  /**
+   * The palette indices of a background's widescreen canvas (see HD_WIDE_INDEX_FS), the extended background's size:
+   * made once for each background and canvas (they follow from the artwork and its palette, not the live colors).
+   */
+  private ensureWideIndex(bg: Surface, extRect: AtlasRect, art: HdImage, wide: HdTexture): WebGLTexture {
+    const gl = this.gl;
+    const key = `${bg.id}:${bg.version}:${extRect.x},${extRect.y},${extRect.w},${extRect.h}:${art.entry.palette}`;
+    if (this.wideIndex && this.wideIndexKey === key && this.wideIndexArt === wide.tex) return this.wideIndex.textures[0];
+    if (!this.wideIndex || this.wideIndex.w !== extRect.w || this.wideIndex.h !== extRect.h) {
+      this.wideIndex?.dispose();
+      this.wideIndex = new RenderTarget(gl, extRect.w, extRect.h, [{ internalFormat: gl.R8UI, format: gl.RED_INTEGER, type: gl.UNSIGNED_BYTE }]);
+    }
+    // The candidates: the entries the background uses (usedPaletteHash keeps the list).
+    this.usedPaletteHash(bg);
+    const used = new Uint8Array(256);
+    for (const i of this.usedIndices.get(bg)!.list) used[i] = 1;
+    if (!this.usedTex) {
+      this.usedTex = createTexture(gl, 256, 1, { internalFormat: gl.R8UI, format: gl.RED_INTEGER, type: gl.UNSIGNED_BYTE }, used);
+    } else {
+      gl.bindTexture(gl.TEXTURE_2D, this.usedTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RED_INTEGER, gl.UNSIGNED_BYTE, used);
+    }
+    this.wideIndex.bind();
+    gl.disable(gl.BLEND);
+    const p = this.hdWideIndexProg;
+    p.use();
+    // (rows top-down, like the atlas the indices are otherwise read from)
+    p.f2('u_scale', 1, -1);
+    p.f2('u_offset', 0, extRect.h);
+    p.f2('u_target', extRect.w, extRect.h);
+    this.bindTex(0, wide.tex, p, 'u_art');
+    this.bindTex(1, this.atlas.tex, p, 'u_atlas');
+    this.bindTex(2, hdAssets.basePalTex!, p, 'u_basePal');
+    this.bindTex(3, this.usedTex, p, 'u_used');
+    p.i('u_baseRow', art.entry.palette);
+    p.f4('u_rect', extRect.x, extRect.y, extRect.w, extRect.h);
+    p.f('u_extNative', EXT_MAX);
+    this.writeQuad(0, 0, 0, extRect.w, extRect.h, extRect, 0, -1, 0, 0, 0, 255, 255, 0, 0);
+    this.uploadQuads(1);
+    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    this.wideIndexKey = key;
+    this.wideIndexArt = wide.tex;
+    return this.wideIndex.textures[0];
   }
 
   /**
