@@ -13,7 +13,7 @@ import { bkGetInfo, hasFighter, langGet } from '../../resources/resources';
 import { sgLoadPilot, sgSave } from '../../resources/sgmanager';
 import { TAG_BACKGROUND, TAG_MENU, TAG_NONE, video } from '../../video/draw';
 import type { Surface } from '../../video/surface';
-import { ACT_ESC, ACT_PUNCH, ACT_STOP, CtrlType, SceneId } from '../constants';
+import { ACT_ESC, ACT_PUNCH, ACT_STOP, CtrlType, PSM_FILES, SceneId } from '../constants';
 import { gamePlayerGetPilot, gamePlayerSetPilot, registerScene, type GameState } from '../gameState';
 import { FontSize, HAlign, Text, TEXT_MEDIUM_GREEN, VAlign } from '../gui/text';
 import type { TrnMenu } from '../gui/trnMenu';
@@ -116,6 +116,10 @@ export class MechlabScene extends Scene {
 
     // so the TRN_CUTSCENE cheat skips the VS screen
     gs.fightStats.winner = -1;
+
+    // Music: the menus and the news start the tournament's, but a fight given up or a SIM fight comes back here
+    // straight from the arena, whose music has stopped.
+    gs.playMusicIfSilent(PSM_FILES.MENU);
 
     // Init the background (the three parts of BK animation 14, drawn by the scene)
     const bgAni = bkGetInfo(this.bk, 14)!.ani;

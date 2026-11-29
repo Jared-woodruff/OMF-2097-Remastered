@@ -7,11 +7,19 @@ import { Surface } from '../surface';
 export const EXT_MAX = 128;
 
 const cache = new WeakMap<Surface, { version: number; surf: Surface }>();
+/** The ready-made widescreen versions (real sides, not mirrored ones). */
+const readyMade = new WeakSet<Surface>();
 
 /** Uses a ready-made widescreen version of a background (EXT_MAX more columns on each side) instead of mirroring. */
 export function setExtendedBackground(bg: Surface, wide: Surface): void {
   if (wide.w !== bg.w + EXT_MAX * 2 || wide.h !== bg.h) return;
   cache.set(bg, { version: bg.version, surf: wide });
+  readyMade.add(wide);
+}
+
+/** Whether an extended background's sides are mirrored copies of the center (not a ready-made widescreen version). */
+export function hasMirroredSides(ext: Surface): boolean {
+  return !readyMade.has(ext);
 }
 
 export function extendedBackground(bg: Surface): Surface {

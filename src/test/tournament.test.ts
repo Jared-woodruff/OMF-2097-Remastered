@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setKeyState } from '../controller/input';
 import { chrParse, chrSerialize } from '../formats/chr';
 import { Pilot } from '../formats/pilot';
-import { ACT_DOWN, ACT_LEFT, ACT_RIGHT, ACT_UP, HarId, SceneId, STATIC_TICKS } from '../game/constants';
+import { audio } from '../audio/audio';
+import { ACT_DOWN, ACT_LEFT, ACT_RIGHT, ACT_UP, HarId, PSM_FILES, SceneId, STATIC_TICKS } from '../game/constants';
 import { gamePlayerGetPilot, type GameState } from '../game/gameState';
 import { portraitLoad } from '../game/gui/portrait';
 import type { SpriteButton } from '../game/gui/spriteButton';
@@ -738,9 +739,12 @@ describe.skipIf(!hasGameData)('tournament: mechlab', () => {
     expect(gs.fightStats.plugText).toBeGreaterThanOrEqual(7);
     expect(gs.fightStats.plugText).toBeLessThanOrEqual(15);
     expect(waitFor(run, () => gs.thisId === SceneId.VS)).toBe(true);
+    // (the arena's music stops with the fight: Plug's report and the mechlab start the tournament's again; issue #22)
+    expect(audio.music).toBe(PSM_FILES.MENU);
     run.advance(400);
     press(run, 'Enter');
     expect(waitFor(run, () => gs.thisId === SceneId.MECHLAB)).toBe(true);
+    expect(audio.music).toBe(PSM_FILES.MENU);
   });
 
   it('SIM: a practice fight without consequences, then back to the mechlab', () => {
@@ -774,6 +778,8 @@ describe.skipIf(!hasGameData)('tournament: mechlab', () => {
     expect(chr.pilot.money).toBe(500);
     expect(chr.pilot.rank).toBe(11);
     expect(gamePlayerGetPilot(gs.getPlayer(1))).toBeNull();
+    // (back from the arena, whose music stopped: the mechlab's)
+    expect(audio.music).toBe(PSM_FILES.MENU);
   });
 
   it('SIM: a lost practice fight calls in no debts, and the next real win is news of a win', () => {

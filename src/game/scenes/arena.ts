@@ -72,6 +72,8 @@ const WALL_SLAM_TOLERANCE_DEFAULT = 7;
 const WALL_SLAM_TOLERANCE_POWERPLANT = 5;
 /** A sound translation table that plays nothing. */
 const SILENT_TABLE = new Uint8Array(32);
+/** How long the fight's last sounds take to fade out as its screen closes. */
+const SOUND_FADE_OUT_MS = 250;
 
 const enum WinState {
   NONE = 0,
@@ -1522,6 +1524,9 @@ export class ArenaScene extends Scene implements ArenaLike {
     // (the music the credits play goes on from fight to fight; a replay's step back or seek replays the fight in a new
     // arena, and its music goes on)
     if (!gs.credits && !gs.replay?.seeking) gs.stopMusic();
+    // The fight's sounds end with it: the robots' last ones would go on over the next screen (Electra's victory and
+    // defeat crackle with a static over a second long, again and again to the end).
+    gs.fadeOutSounds(SOUND_FADE_OUT_MS);
   }
 }
 

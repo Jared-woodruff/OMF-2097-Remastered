@@ -698,8 +698,18 @@ export class GameState {
     audio.playMusic(name);
   }
 
+  /** Starts `name` unless some music plays already (the piece a scene before started goes on). */
+  playMusicIfSilent(name: string): void {
+    if (!audio.music) audio.playMusic(name);
+  }
+
   stopMusic(): void {
     audio.stopMusic();
+  }
+
+  /** Fades out the sound effects playing now, over `ms`. */
+  fadeOutSounds(ms: number): void {
+    audio.fadeOutSounds(ms);
   }
 
   menuPoll(ev: CtrlEvent[], opts?: MenuPollOptions): void {

@@ -17,7 +17,7 @@ import { TAG_MENU, video } from '../../video/draw';
 import { Surface } from '../../video/surface';
 import {
   ACT_DOWN, ACT_ESC, ACT_KICK, ACT_LEFT, ACT_PUNCH, ACT_RIGHT, ACT_UP, CtrlType, OBJECT_FACE_LEFT, OBJECT_FACE_RIGHT,
-  ORIGINAL_ARENAS, ORIGINAL_HAR_TYPES, PilotId, RENDER_LAYER_MIDDLE, RENDER_LAYER_TOP, SceneId,
+  ORIGINAL_ARENAS, ORIGINAL_HAR_TYPES, PilotId, PSM_FILES, RENDER_LAYER_MIDDLE, RENDER_LAYER_TOP, SceneId,
 } from '../constants';
 import { registerScene, type FightStats, type GamePlayer, type GameState } from '../gameState';
 import { Dialog, DialogResult, DialogStyle } from '../gui/dialog';
@@ -271,6 +271,9 @@ export class VsScene extends Scene {
 
     if (p2Pilot === null) {
       // display the financial report with your host Plug!
+      // (with music: the news before it starts the tournament's, but a fight given up comes here straight from the
+      // arena, whose music has stopped)
+      gs.playMusicIfSilent(PSM_FILES.MENU);
 
       // generate a new HAR trade list based on your HAR's value and your money
       // TODO (reference) figure out how this really works, but this'll do for now

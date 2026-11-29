@@ -658,8 +658,12 @@ export class GameObject {
       const soundId = this.soundTranslationTable[frame.get(Tag.S)] - 1;
       let allow = true;
       if (frame.has(Tag.T)) {
+        // (only when the move landed: the enemy took the hit or blocked it; or, for a projectile's impact, it was frozen
+        // by Chronos' stasis, which leaves it in whatever it was doing, without damage or hit pause, so the stasis hit
+        // had no sound. A robot's own swing at a frozen enemy can still miss.)
         const ea = enemy?.curAnimation ? enemy.curAnimation.id : -1;
-        allow = ea === ANIM_DAMAGE || ea === ANIM_STANDING_BLOCK || ea === ANIM_CROUCHING_BLOCK || gs.hitPauseTicks > 0;
+        const frozen = this.group !== GROUP_HAR && enemy?.group === GROUP_HAR && (enemy.userdata as Har).inStasisTicks > 0;
+        allow = ea === ANIM_DAMAGE || ea === ANIM_STANDING_BLOCK || ea === ANIM_CROUCHING_BLOCK || gs.hitPauseTicks > 0 || frozen;
       }
       const opts: SoundOpts = defaultSoundOpts();
       if (frame.has(Tag.L)) opts.volume = clamp(frame.get(Tag.L) * 2, 0, 127);
