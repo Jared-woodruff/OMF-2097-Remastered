@@ -707,6 +707,11 @@ export class GameState {
     audio.stopMusic();
   }
 
+  /** Fades out the sound effects playing now, over `ms`. */
+  fadeOutSounds(ms: number): void {
+    audio.fadeOutSounds(ms);
+  }
+
   menuPoll(ev: CtrlEvent[], opts?: MenuPollOptions): void {
     this.menuCtrl.last = this.menuCtrl.current;
     this.menuCtrl.current = 0;

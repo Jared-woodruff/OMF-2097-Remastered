@@ -369,6 +369,16 @@ export class AudioSystem {
     if (ch >= 0) this.post({ type: 'fade', ch, ms });
   }
 
+  /** Fades out the sound effects playing now, over `ms` (a fight's, as its screen closes). */
+  fadeOutSounds(ms: number): void {
+    const end = this.now() + ms / 1000;
+    for (let ch = 0; ch < SOUND_CHANNEL_COUNT; ch++) {
+      if (!this.isChannelPlaying(ch)) continue;
+      this.channels[ch].endTime = Math.min(this.channels[ch].endTime, end);
+      this.post({ type: 'fade', ch, ms });
+    }
+  }
+
   stopAllSounds(): void {
     for (let ch = 0; ch < SOUND_CHANNEL_COUNT; ch++) {
       this.channels[ch].endTime = 0;
