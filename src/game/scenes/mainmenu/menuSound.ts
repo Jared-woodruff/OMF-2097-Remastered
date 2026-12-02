@@ -2,8 +2,8 @@
 //
 // Volumes are applied live like in the reference. The reference's MONO, FREQUENCY, RESAMPLE and MUSIC (original /
 // remix tracks) options configure its SDL mixer and have no equivalent in the WebAudio mixer; the resampler choice
-// becomes ENHANCED MUSIC (classic linear resampling like the original mixer vs. high quality interpolation). ACOUSTICS
-// and IMPACT BASS are the remaster's.
+// becomes ENHANCED MUSIC (classic linear resampling like the original mixer vs. high quality interpolation). ACOUSTICS,
+// IMPACT BASS and AMBIENCE are the remaster's.
 import { audio } from '../../../audio/audio';
 import { previewAnnouncer } from '../../../audio/announcer';
 import { addTracks, clearTracks, pickAudioFiles } from '../../../audio/customMusic';
@@ -28,8 +28,8 @@ function libraryHelp(): string {
 
 export function menuSoundCreate(_s: MainMenuScene): Menu {
   const menu = new Menu();
-  // Ten entries: no spacer row under the title, and rows a little closer.
-  menu.padding = 2;
+  // Eleven entries: no spacer row under the title, and rows closer.
+  menu.padding = 1;
   menu.attach(Label.title(tr('SOUND')));
   // menu_audio_sound_slide
   const volume = new TextSlider(tr('SOUND'), tr('Raise or lower the volume of all sound effects. Press right or left to change.'), 10, true,
@@ -66,6 +66,11 @@ export function menuSoundCreate(_s: MainMenuScene): Menu {
   menu.attach(new TextSelector(tr('IMPACT BASS'), tr('A deep thump under heavy hits, wall slams and knockouts.'),
     () => (sound().impactBass ? 1 : 0), (pos) => (sound().impactBass = pos === 1), [tr('OFF'), tr('ON')], (pos) => {
       audio.setImpactBass(pos === 1);
+      settingsChanged();
+    }));
+  menu.attach(new TextSelector(tr('AMBIENCE'), tr("The sounds of the places: the holding bay's machinery and its welder before a fight, the jets over the desert."),
+    () => (sound().ambience ? 1 : 0), (pos) => (sound().ambience = pos === 1), [tr('OFF'), tr('ON')], (pos) => {
+      audio.setAmbience(pos === 1);
       settingsChanged();
     }));
   menu.attach(new TextSelector(tr('MY MUSIC'),

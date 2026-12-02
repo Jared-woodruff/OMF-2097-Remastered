@@ -855,3 +855,32 @@ void main() {
   if (max(c.r, max(c.g, c.b)) < 0.004) discard;
   o_color = vec4(c, 0.0);
 }`;
+
+/**
+ * An HD still (hd/stills.ts) from the world image: its area, the robots in color and the rest in grey, as the newsroom's
+ * captures have it (the luminance on the newsroom's grey ramp, 12..255).
+ */
+export const STILL_TAKE_FS = `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D u_src;       // the world image (rows bottom-up)
+uniform sampler2D u_mask;      // the robots' coverage, the same size
+uniform vec4 u_srcRect;        // the area in u_src's coordinates: x, y (bottom), w, h
+out vec4 o_color;
+void main() {
+  vec2 t = u_srcRect.xy + uv * u_srcRect.zw;
+  vec3 c = texture(u_src, t).rgb;
+  float m = clamp(texture(u_mask, t).r, 0.0, 1.0);
+  float l = max(dot(c, vec3(0.3, 0.59, 0.11)), 12.0 / 255.0);
+  o_color = vec4(mix(vec3(l), c, m), 1.0);
+}`;
+
+/** An HD still drawn over the viewport (set to its capture's place). */
+export const STILL_DRAW_FS = `#version 300 es
+precision highp float;
+in vec2 uv;
+uniform sampler2D u_src;
+out vec4 o_color;
+void main() {
+  o_color = vec4(texture(u_src, uv).rgb, 1.0);
+}`;

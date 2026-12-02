@@ -2,6 +2,7 @@
 // tournament mode it also doubles as the post-fight "Plug" financial report (player 2 has no pilot).
 // Port of the reference vs scene.
 import { app } from '../../app';
+import { audio } from '../../audio/audio';
 import type { CtrlEvent } from '../../controller/controller';
 import { isDown } from '../../controller/input';
 import type { Pilot } from '../../formats/pilot';
@@ -36,6 +37,11 @@ import { tr, trnText } from '../../i18n/i18n';
 const TEXT_GREEN = 0xa7;
 /** The top of the box of the arena to pick (two players). */
 const ARENA_BOX_Y = 150;
+/** VS.BK: the welder's arc (the sparks the welder makes). */
+const WELDER_ARC = 6;
+/** Kreissack's words when the difficulty is too low for him: their box, ending a pixel above the screen's bottom. */
+const KREISSACK_INSULT_Y = 145;
+const KREISSACK_INSULT_H = 54;
 const COLOR_GREEN = 0xa7;
 /**
  * The line that says what starts the fight, and when it comes (static ticks: 1.5 s, so the screen shows as it was
@@ -312,6 +318,9 @@ export class VsScene extends Scene {
     paletteLoadPlayerColors(player1.pilot.palette, 0);
     if (p2Pilot) paletteLoadPlayerColors(p2Pilot.palette, 1);
 
+    // The holding bay's machinery (the remaster's).
+    if (!gs.silent) audio.startHum();
+
     // HAR
     let ani = bkGetInfo(this.bk, 5)!.ani;
     // The robots' images carry pieces of the holding bay around them (shadows, stripes, railings): the remastered
@@ -436,8 +445,9 @@ export class VsScene extends Scene {
     const easyKreissack = p2Pilot !== null && p2Pilot.pilotId === PilotId.KREISSACK && settings().gameplay.difficulty < 2 && !gs.modeRun && !gs.modTest;
     this.easyKreissack = easyKreissack;
     if (easyKreissack) {
-      // kreissack, but not on Veteran or higher
-      this.insults = [null, createInsultText(lang(747), 170, 60)];
+      // kreissack, but not on Veteran or higher (the reference's box ran 25 pixels past the screen's bottom, and the
+      // text, centered in it, with it: this one ends on the screen, between the portraits)
+      this.insults = [null, createInsultText(lang(747), 170, KREISSACK_INSULT_H)];
     } else if (player1.chr && p2Pilot) {
       // tournament mode
       this.insults = [null, createInsultText(trnText(p2Pilot.quotes[0] ?? '', p2Pilot.quotes[1]), 150, 60)];
@@ -558,6 +568,8 @@ export class VsScene extends Scene {
     // Get next animation
     const info = bkGetInfo(this.bk, id);
     if (!info) return;
+    // (the welder's arc: its crackle, the remaster's)
+    if (id === WELDER_ARC && !this.gs.silent) audio.weld(Math.trunc(((parent.px() + x - 160) * 100) / 160));
     const obj = new GameObject(parent.gs, x + parent.px(), y + parent.py(), vx, vy);
     obj.soundTranslationTable = parent.soundTranslationTable;
     obj.setAnimation(info.ani);
@@ -816,8 +828,6 @@ export class VsScene extends Scene {
     const p2Pilot = playerPilot(player2);
     video.setTag(TAG_MENU); // texts and the arena selection box are menu UI (informational tag)
 
-    if (p2Pilot) this.vsText?.draw(0, 3);
-
     if (player2.selectable) {
       // arena selection
       video.draw(this.arenaSelectBg, 55, ARENA_BOX_Y);
@@ -825,7 +835,7 @@ export class VsScene extends Scene {
       this.arenaDesc?.draw(56 + 72, 153);
     } else if (this.easyKreissack) {
       // kreissack, but not on Veteran or higher
-      this.insults[1]?.draw(80, 165);
+      this.insults[1]?.draw(80, KREISSACK_INSULT_Y);
     } else if (player1.chr && p2Pilot) {
       // tournament insults
       this.insults[1]?.draw(100, 145);
@@ -842,6 +852,9 @@ export class VsScene extends Scene {
   /** vs_render_overlay */
   override renderOverlay(): void {
     video.setTag(TAG_MENU);
+    // The title, over the robots (scene objects): the reference draws it under them, and Nova's picture, the tallest,
+    // covered MAJOR KREISSACK.
+    if (playerPilot(this.gs.getPlayer(1))) this.vsText?.draw(0, 3);
     // (over the portraits, which are scene objects)
     if (this.gs.net) this.renderNetBadges(this.gs.net.localPlayer);
     const dialog = this.quitDialog.isVisible() || this.tooPatheticDialog.isVisible();
@@ -874,6 +887,7 @@ export class VsScene extends Scene {
   override free(): void {
     this.quitDialog.free();
     this.tooPatheticDialog.free();
+    audio.stopHum();
   }
 }
 

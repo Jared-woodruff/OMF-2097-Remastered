@@ -186,6 +186,11 @@ export class HdAssets {
     return this.paletteRows.length - 1;
   }
 
+  /** A base palette row (RGBA, 256 entries: the index's palettes, then addBasePalette's), or null. */
+  basePaletteRow(row: number): Uint8Array | null {
+    return this.paletteRows[row] ?? null;
+  }
+
   /** GL context the artwork lives in (null before init). */
   get context(): WebGL2RenderingContext | null {
     return this.gl;
@@ -326,8 +331,9 @@ export class HdAssets {
     if (img || !surf.hdSource) return img;
     const parent = this.lookup(surf.hdSource.surf);
     if (parent?.page) return { ...parent, sub: surf.hdSource };
-    // A background mirrored from its left half (the VS screen): its artwork, mirrored the same way.
-    return parent?.image && surf.hdSource.mirror ? { ...parent, wide: undefined, sub: surf.hdSource } : null;
+    // A background mirrored from its left half (the VS screen): its artwork, mirrored the same way; or its widescreen
+    // picture, which is painted from the mirrored screen (drawn as it is).
+    return parent?.image && surf.hdSource.mirror ? { ...parent, sub: surf.hdSource } : null;
   }
 
   /** Starts loading bundles that will be needed soon (e.g. both robots while the VS screen shows). */

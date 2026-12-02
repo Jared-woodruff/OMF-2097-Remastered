@@ -1,4 +1,5 @@
 import type { Sprite } from '../formats/sprite';
+import type { HdStill } from './hd/stills';
 
 let nextSurfaceId = 1;
 
@@ -54,6 +55,8 @@ export class Surface {
   hdOwnColors = false;
   /** A high-resolution letter (drawn smaller than its size, see HiresGlyph). */
   hires: HiresGlyph | null = null;
+  /** A capture's picture in the remastered look (hd/stills.ts), drawn in its place once taken. */
+  hdStill: HdStill | null = null;
 
   constructor(w: number, h: number, data?: Uint8Array, transparent = 0) {
     this.w = w;

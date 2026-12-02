@@ -30,6 +30,11 @@ const METRICS: Record<'small' | 'big', CellMetrics> = {
 };
 /** Narrow glyphs may be widened this much toward the original's ink width (the cells are monospaced). */
 const MAX_STRETCH = 1.25;
+/**
+ * Squeezed letters of diagonal strokes get only this much of their lost stem width back: drawn side by side, slanted
+ * strokes fill the gaps between them (W became a solid block), where M's upright ones stay apart.
+ */
+const SMEAR_LESS: Record<string, number> = { W: 0.4, w: 0.4 };
 
 export interface GlyphAtlas {
   /** Distance field: 128 = edge, 0..255 = -GLYPH_RANGE..+GLYPH_RANGE native pixels (positive outside). */
@@ -225,8 +230,9 @@ export function buildGlyphAtlas(family: string, fonts: { small: BitmapFont; big:
     let smear = 0;
     if (sx < 0.9 && gw > stem) {
       const target = sx * gw;
-      sx = Math.max(0.25, (target - stem) / (gw - stem));
-      smear = stem * (1 - sx);
+      const back = stem * (SMEAR_LESS[job.ch] ?? 1);
+      sx = Math.max(0.25, (target - back) / (gw - back));
+      smear = back * (1 - sx);
     }
     // Letters as high as the original's: lowercase (its x-height is lower than the typeface's), and accented letters
     // (their accents stay inside the cell: lines are only a pixel apart).

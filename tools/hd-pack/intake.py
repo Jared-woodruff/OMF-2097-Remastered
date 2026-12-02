@@ -93,9 +93,15 @@ def process_background(args):
         w = e['wide']
         warr = load_rgba(os.path.join(pack, w['output']))
         wide = resize_rgba(warr, w['width'], w['height'])[..., :3]
-        # The center of the canvas is the background itself: use exactly the (resampled) background there.
+        # The center of the canvas is the background itself: use exactly the (resampled) background there (as the screen
+        # shows it: the VS screen's is its left half mirrored onto the right).
+        mid = arr
+        if w.get('mirror'):
+            half = arr.shape[1] // 2
+            mid = arr.copy()
+            mid[:, arr.shape[1] - half:] = arr[:, :half][:, ::-1]
         x0 = (wide.shape[1] - arr.shape[1]) // 2
-        wide[:, x0:x0 + arr.shape[1]] = arr
+        wide[:, x0:x0 + arr.shape[1]] = mid
     return e['job'], arr, wide
 
 

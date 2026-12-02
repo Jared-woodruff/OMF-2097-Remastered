@@ -1,5 +1,6 @@
+import { audio } from '../../audio/audio';
 import { bkGetInfo, type Bk } from '../../resources/resources';
-import { GROUP_PROJECTILE, LAYER_HAR, LAYER_HAZARD, RENDER_LAYER_BOTTOM } from '../constants';
+import { GROUP_PROJECTILE, LAYER_HAR, LAYER_HAZARD, RENDER_LAYER_BOTTOM, SceneId } from '../constants';
 import { GameObject } from '../object';
 
 /** Arena hazards (fire pit orbs, power plant electricity, desert jets, ...). */
@@ -36,7 +37,12 @@ function hazardSpawn(parent: GameObject, id: number, x: number, y: number): void
   }
   obj.playerInitSpawned();
   parent.gs.addObject(obj, RENDER_LAYER_BOTTOM, false, false);
+  // (a jet over the desert: its roar, the remaster's)
+  if (DESERT_JETS.has(id) && parent.gs.thisId === SceneId.ARENA4 && !parent.gs.silent) audio.jet(Math.trunc(((obj.posX - 160) * 100) / 160));
 }
+
+/** The Desert's (ARENA4.BK's) jets: the animations of its strafing runs. */
+const DESERT_JETS = new Set([12, 16, 17, 18]);
 
 export function hazardCreate(obj: GameObject): void {
   obj.animationState.spawn = (p, id, x, y) => hazardSpawn(p, id, x, y);

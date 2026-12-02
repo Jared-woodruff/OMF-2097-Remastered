@@ -123,6 +123,12 @@ export class AudioSystem {
   private room = -1;
   private acoustics = true;
   private impactBass = true;
+  /** The places' sounds (see startHum): on, their noise, the hum playing, and when the next weld and jet may sound. */
+  private ambience = true;
+  private noiseBuffer: AudioBuffer | null = null;
+  private hum: { out: GainNode; stop: (fade: number) => void } | null = null;
+  private weldUntil = 0;
+  private jetQuietUntil = 0;
   /** The player's own music (OPTIONS > SOUND > MY MUSIC), and where it replaces the soundtrack. */
   private custom: CustomMusicPlayer | null = null;
   private myMusicMode: MyMusicMode = 'fights';
@@ -484,6 +490,7 @@ export class AudioSystem {
   setSoundVolume(v: number): void {
     this.soundVolume = Math.min(1, Math.max(0, v));
     this.post({ type: 'volume', sound: this.soundVolume, music: this.musicVolume });
+    if (this.hum && this.ctx) this.hum.out.gain.setTargetAtTime(this.soundVolume * HUM_LEVEL, this.ctx.currentTime, 0.05);
   }
 
   setMusicVolume(v: number): void {
@@ -706,6 +713,155 @@ export class AudioSystem {
     this.quality = q;
     this.post({ type: 'quality', quality: q });
   }
+
+  // ---- The places' sounds (OPTIONS > SOUND > AMBIENCE; the remaster's): made from noise and tones, no files ----------
+
+  setAmbience(on: boolean): void {
+    this.ambience = on;
+    if (!on) this.stopHum(0.2);
+  }
+
+  /** Two seconds of white noise, which the places' sounds are made of. */
+  private noise(): AudioBuffer | null {
+    const ctx = this.ctx;
+    if (!ctx) return null;
+    if (!this.noiseBuffer) {
+      const n = ctx.sampleRate * 2;
+      const b = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      this.noiseBuffer = b;
+    }
+    return this.noiseBuffer;
+  }
+
+  /** The holding bay's machinery (the VS screen): a low rumble of air and the faint hum of its power, swelling slowly. */
+  startHum(): void {
+    const ctx = this.ctx, noise = this.noise();
+    if (!ctx || !noise || !this.mix || !this.ambience || this.hum) return;
+    const t = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(this.soundVolume * HUM_LEVEL, t + 1.5);
+    out.connect(this.mix);
+    const air = ctx.createBufferSource();
+    air.buffer = noise;
+    air.loop = true;
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.value = 170;
+    const airGain = ctx.createGain();
+    airGain.gain.value = 0.5;
+    air.connect(low).connect(airGain).connect(out);
+    // (the air handling swells and settles)
+    const swell = ctx.createOscillator();
+    swell.frequency.value = 0.11;
+    const swellDepth = ctx.createGain();
+    swellDepth.gain.value = 0.18;
+    swell.connect(swellDepth).connect(airGain.gain);
+    const tones = [50, 100, 150].map((f, i) => {
+      const o = ctx.createOscillator();
+      o.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.value = [0.1, 0.05, 0.02][i];
+      o.connect(g).connect(out);
+      return o;
+    });
+    for (const s of [air, swell, ...tones]) s.start(t);
+    this.hum = {
+      out,
+      stop: (fade) => {
+        const t1 = ctx.currentTime;
+        out.gain.cancelScheduledValues(t1);
+        out.gain.setValueAtTime(out.gain.value, t1);
+        out.gain.linearRampToValueAtTime(0, t1 + fade);
+        for (const s of [air, swell, ...tones]) s.stop(t1 + fade + 0.05);
+      },
+    };
+  }
+
+  stopHum(fade = 0.4): void {
+    this.hum?.stop(fade);
+    this.hum = null;
+  }
+
+  /** A welder's arc (the VS screen's welder at work): a sputtering crackle, panned to where it is (-100..100). */
+  weld(pan: number): void {
+    const ctx = this.ctx, noise = this.noise();
+    if (!ctx || !noise || !this.mix || !this.ambience || this.soundVolume <= 0 || ctx.currentTime < this.weldUntil) return;
+    const t = ctx.currentTime;
+    const dur = 0.45 + Math.random() * 0.3;
+    this.weldUntil = t + dur;
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    src.loop = true;
+    const high = ctx.createBiquadFilter();
+    high.type = 'highpass';
+    high.frequency.value = 1800;
+    const sizzle = ctx.createBiquadFilter();
+    sizzle.type = 'peaking';
+    sizzle.frequency.value = 4200;
+    sizzle.gain.value = 9;
+    const g = ctx.createGain();
+    const v = this.soundVolume * WELD_LEVEL;
+    // The arc sputters: bursts of random strength and length.
+    g.gain.setValueAtTime(0, t);
+    for (let x = t; x < t + dur; ) {
+      const on = 0.005 + Math.random() * 0.03, level = 0.25 + Math.random() * 0.75;
+      g.gain.setValueAtTime(v * level, x);
+      g.gain.setValueAtTime(v * level * 0.15, x + on);
+      x += on + Math.random() * 0.02;
+    }
+    g.gain.setValueAtTime(0, t + dur);
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan / 100));
+    src.connect(high).connect(sizzle).connect(g).connect(p).connect(this.mix);
+    src.start(t, Math.random() * (noise.duration - 1));
+    src.stop(t + dur + 0.05);
+  }
+
+  /** A jet flying over (the desert's): its roar rising as it comes and falling as it goes by, panned (-100..100). */
+  jet(pan: number): void {
+    const ctx = this.ctx, noise = this.noise();
+    // (a formation is one roar; none with the sound off: its exponential envelope cannot rise to a volume of 0, and
+    // would throw in the middle of the fight's tick)
+    if (!ctx || !noise || !this.mix || !this.ambience || this.soundVolume <= 0 || ctx.currentTime < this.jetQuietUntil) return;
+    const t = ctx.currentTime, dur = 2.8, peak = 1;
+    this.jetQuietUntil = t + 1;
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    src.loop = true;
+    // The engines: a band of noise that rises as the jet nears and drops as it passes (the Doppler shift)...
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 0.8;
+    band.frequency.setValueAtTime(650, t);
+    band.frequency.linearRampToValueAtTime(1500, t + peak);
+    band.frequency.exponentialRampToValueAtTime(320, t + dur);
+    // ...over a low rumble.
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.value = 150;
+    const rumble = ctx.createGain();
+    rumble.gain.value = 1.6;
+    const g = ctx.createGain();
+    const v = this.soundVolume * JET_LEVEL;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + peak);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const p = ctx.createStereoPanner();
+    const at = Math.max(-1, Math.min(1, pan / 100));
+    p.pan.setValueAtTime(at * 0.5, t);
+    p.pan.linearRampToValueAtTime(at, t + dur);
+    src.connect(band).connect(g);
+    src.connect(low).connect(rumble).connect(g);
+    g.connect(p).connect(this.mix);
+    src.start(t, Math.random() * (noise.duration - 1));
+    src.stop(t + dur + 0.05);
+  }
 }
+
+/** The places' sounds' levels, of the sound effects' volume. */
+const HUM_LEVEL = 0.35, WELD_LEVEL = 0.3, JET_LEVEL = 0.8;
 
 export const audio = new AudioSystem();

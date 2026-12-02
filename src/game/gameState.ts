@@ -6,7 +6,7 @@ import { Controller, type CtrlEvent } from '../controller/controller';
 import { KeyboardController, GamepadController, menuPoll, type MenuPollOptions } from '../controller/keyboard';
 import type { Palette } from '../formats/palette';
 import { Pilot } from '../formats/pilot';
-import { drawList, FBUFOPT_CREDITS, TAG_BACKGROUND, TAG_HAR, TAG_HUD, TAG_NONE, video, WIDE_MIRROR } from '../video/draw';
+import { drawList, FBUFOPT_CREDITS, TAG_BACKGROUND, TAG_HAR, TAG_HUD, TAG_NONE, video, WIDE_ART, WIDE_MIRROR } from '../video/draw';
 import { paletteDarken, vga } from '../video/vga';
 import { globalRandom, Random } from '../util/random';
 import { createAiController } from '../controller/ai';
@@ -627,8 +627,9 @@ export class GameState {
 
   // ---- rendering ------------------------------------------------------------------
   render(): void {
-    // Fights extend the arena for widescreen; other screens get an ambient fill.
-    if (this.sc.isArena()) video.setWideStyle(WIDE_MIRROR);
+    // Fights extend the arena for widescreen; other screens show their widescreen pictures where they have them, else
+    // an ambient fill.
+    video.setWideStyle(this.sc.isArena() ? WIDE_MIRROR : WIDE_ART);
     video.setTag(TAG_BACKGROUND);
     this.sc.doRender();
     const har0 = this.findObject(this.players[0].harObjId);

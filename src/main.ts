@@ -601,6 +601,7 @@ async function main(): Promise<void> {
     audio.setAcoustics(settings().sound.acoustics);
     audio.setMyMusicMode(settings().sound.myMusic);
     audio.setImpactBass(settings().sound.impactBass);
+    audio.setAmbience(settings().sound.ambience);
     // (switched to the remastered look, or HD artwork on, in the middle of a scene: its pictures now, not at the next)
     if (renderer.options.mode === 'remastered' && v.hdArtwork) wantGenerated();
   };

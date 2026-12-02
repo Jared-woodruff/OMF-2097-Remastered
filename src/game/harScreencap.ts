@@ -8,6 +8,7 @@
 import type { Palette } from '../formats/palette';
 import { clamp } from '../util/random';
 import { BlendMode, drawList, FLIP_HORIZONTAL, FLIP_VERTICAL, NATIVE_H, NATIVE_W, type DrawCmd } from '../video/draw';
+import { requestStill } from '../video/hd/stills';
 import { Surface } from '../video/surface';
 import { vga } from '../video/vga';
 import { HarState } from './constants';
@@ -48,8 +49,14 @@ export function harScreencapsReset(caps: HarScreencaps): void {
 export function harScreencapsClone(src: HarScreencaps, dst: HarScreencaps): void {
   for (let i = 0; i < 2; i++) {
     if (src.ok[i]) {
-      if (src.raw[i]) dst.raw[i] = src.raw[i]!.clone();
-      if (src.cap[i]) dst.cap[i] = src.cap[i]!.clone();
+      if (src.raw[i]) {
+        dst.raw[i] = src.raw[i]!.clone();
+        dst.raw[i]!.hdStill = src.raw[i]!.hdStill;
+      }
+      if (src.cap[i]) {
+        dst.cap[i] = src.cap[i]!.clone();
+        dst.cap[i]!.hdStill = src.cap[i]!.hdStill;
+      }
     }
   }
 }
@@ -94,8 +101,11 @@ export function harScreencapsCapture(caps: HarScreencaps, obj: GameObject, obj2:
   y = clamp(y, 0, NATIVE_H - h);
   // glReadPixels(x, y, w, h) + vertical flip == screen rows [NATIVE_H - y - h, NATIVE_H - y).
   gs.hideUi = true;
-  caps.raw[id] = renderArea(gs, x, NATIVE_H - y - h, w, h);
+  const raw = renderArea(gs, x, NATIVE_H - y - h, w, h);
   gs.hideUi = false;
+  // (and the same area in the remastered look, from the renderer's next frame: the newsroom shows that one there)
+  if (!gs.silent) raw.hdStill = requestStill(x, NATIVE_H - y - h, w, h);
+  caps.raw[id] = raw;
   caps.ok[id] = true;
 }
 
@@ -103,7 +113,9 @@ export function harScreencapsCapture(caps: HarScreencaps, obj: GameObject, obj2:
 export function harScreencapsCompress(caps: HarScreencaps, pal: Palette, id: number): void {
   const raw = caps.raw[id];
   if (caps.ok[id] && raw) {
-    caps.cap[id] = surfaceToGrayscale(raw, pal, 0xd0, 0xdf, 0x60);
+    const cap = surfaceToGrayscale(raw, pal, 0xd0, 0xdf, 0x60);
+    cap.hdStill = raw.hdStill;
+    caps.cap[id] = cap;
     caps.raw[id] = null;
   }
 }

@@ -1,10 +1,11 @@
-import { BlendMode, drawList, FBUFOPT_CREDITS, FLIP_HORIZONTAL, FLIP_VERTICAL, NATIVE_H, NATIVE_W, TAG_HAR, TAG_HUD, TAG_NONE, WIDE_AMBIENT, WIDE_MIRROR, type DrawCmd, type HudBar } from '../draw';
+import { BlendMode, drawList, FBUFOPT_CREDITS, FLIP_HORIZONTAL, FLIP_VERTICAL, NATIVE_H, NATIVE_W, TAG_HAR, TAG_HUD, TAG_NONE, WIDE_AMBIENT, WIDE_ART, WIDE_MIRROR, type DrawCmd, type HudBar } from '../draw';
 import type { FxFrame } from '../fx/types';
 import { FxPasses, type FxView } from './fxPasses';
 import { vga } from '../vga';
 import { fitRemapMatrix, fitRemaps, paletteHash, type RemapFit } from '../hd/analysis';
-import { EXT_MAX, extendedBackground, hasMirroredSides } from '../hd/extend';
-import { HD_AMBIENT_FS, HD_BG_FS, HD_BGCACHE_FS, HD_BLUR_FS, HD_BRIGHT_FS, HD_DELTA_FS, HD_DOWN_FS, HD_GLOW_ADD_FS, HD_POST_FS, HD_SHADOWRATIO_FS, HD_SPRITE_FS, HD_SPRITE_VS, HD_UP_FS } from '../hd/shaders';
+import { EXT_MAX, extendedBackground, hasMirroredSides, sideEntries } from '../hd/extend';
+import { HD_AMBIENT_FS, HD_BG_FS, HD_BGCACHE_FS, HD_BLUR_FS, HD_BRIGHT_FS, HD_DELTA_FS, HD_DOWN_FS, HD_GLOW_ADD_FS, HD_POST_FS, HD_SHADOWRATIO_FS, HD_SPRITE_FS, HD_SPRITE_VS, HD_UP_FS, STILL_DRAW_FS, STILL_TAKE_FS } from '../hd/shaders';
+import { stillRequests, type HdStill } from '../hd/stills';
 import type { Surface } from '../surface';
 import { hdAssets, type HdImage, type HdTexture } from '../hd/assets';
 import { HD_ASSET_FS, HD_ASSET_VS, HD_BGART_FS, HD_WIDE_INDEX_FS } from '../hd/artShaders';
@@ -91,6 +92,16 @@ interface Parallax {
 
 /** The arenas' own animations (scenery), by their pictures' keys. */
 const SCENERY_KEY = /^ARENA\d+\.BK\/\d/;
+/**
+ * HD stills kept (hd/stills.ts): both players' newsroom photos, a winner's pose and a blow taken at every knockout of a
+ * match (up to five rounds); an older one goes back to its indexed capture.
+ */
+const MAX_STILLS = 8;
+/**
+ * How far (0-255, any channel) a palette entry's live color may be from the artwork's before a screen's painted sides
+ * leave it out (ensureWideIndex); the live colors and the artwork's palette round VGA's 6 bits apart by 1 or 2.
+ */
+const TAKEN_OVER = 8;
 
 interface Viewport {
   x: number;
@@ -134,6 +145,11 @@ export class GLRenderer {
   private hdAssetProg!: Program;
   private hdBgArtProg!: Program;
   private hdWideIndexProg!: Program;
+  private stillTakeProg!: Program;
+  private stillDrawProg!: Program;
+  /** The robots' coverage for the stills (hd/stills.ts), and the stills taken (the newest MAX_STILLS). */
+  private stillMask: RenderTarget | null = null;
+  private stills: { still: HdStill; rt: RenderTarget }[] = [];
   private hudBarProg!: Program;
   private hudColors = new Float32Array(7 * 3);
   /** Frosted panels: quarter resolution blur targets, and the scissor of the 4:3 frame while it is active. */
@@ -285,6 +301,8 @@ export class GLRenderer {
       this.hdAssetProg = new Program(gl, HD_ASSET_VS, HD_ASSET_FS, 'hdAsset');
       this.hdBgArtProg = new Program(gl, HD_SPRITE_VS, HD_BGART_FS, 'hdBgArt');
       this.hdWideIndexProg = new Program(gl, HD_SPRITE_VS, HD_WIDE_INDEX_FS, 'hdWideIndex');
+      this.stillTakeProg = new Program(gl, FULLSCREEN_VS, STILL_TAKE_FS, 'stillTake');
+      this.stillDrawProg = new Program(gl, FULLSCREEN_VS, STILL_DRAW_FS, 'stillDraw');
       this.hudBarProg = new Program(gl, HUD_BAR_VS, HUD_BAR_FS, 'hudBar');
       this.camProg = new Program(gl, FULLSCREEN_VS, CAMERA_FS, 'camera');
       this.frostProg = new Program(gl, FULLSCREEN_VS, FROST_FS, 'frost');
@@ -776,9 +794,12 @@ export class GLRenderer {
 
   private renderClassic(): void {
     const gl = this.gl;
+    // (no HD stills in the classic look: the captures show as they are)
+    for (const s of stillRequests.splice(0)) s.done = true;
     const vp = this.viewport();
     // Only fights are extended; other screens are pillarboxed in classic mode.
-    const ext = drawList.wideStyle === WIDE_AMBIENT ? 0 : Math.round(vp.ext);
+    // (the screens' widescreen pictures are the remastered look's)
+    const ext = drawList.wideStyle === WIDE_MIRROR ? Math.round(vp.ext) : 0;
     const count = drawList.count;
     let scale = 1;
     for (let i = 0; i < count; i++) scale = Math.max(scale, drawList.cmds[i].surf.hires?.scale ?? 1);
@@ -1013,10 +1034,10 @@ export class GLRenderer {
    * Builds (or reuses) the HD cache of the extended scene background: the HD artwork through the live palette when
    * there is one, else the procedural reconstruction.
    */
-  private ensureBgCache(bg: Surface, extRect: AtlasRect, scale: number, art: HdImage | null): void {
+  private ensureBgCache(bg: Surface, extRect: AtlasRect, scale: number, art: HdImage | null, paintedSides: boolean): void {
     const gl = this.gl;
     const t = this.tuning;
-    const artKey = art?.image ? `art${art.wide ? 'W' : ''}${art.sub?.mirror ? 'M' : ''}` : 'xbr';
+    const artKey = art?.image ? `art${art.wide ? 'W' : ''}${art.sub?.mirror ? 'M' : ''}${paintedSides ? 'P' : ''}` : 'xbr';
     const key = `${bg.id}:${bg.version}:${scale}:${extRect.x},${extRect.y}:${this.usedPaletteHash(bg)}:${t.bgSigma}:${t.bgDiff}:${artKey}`;
     if (this.bgCache && this.bgCacheKey === key) return;
     this.bgCacheKey = key;
@@ -1030,7 +1051,7 @@ export class GLRenderer {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     }
     // (a painted widescreen canvas next to mirrored sides: the palette indices of its own)
-    const ownIndex = art?.image && art.wide && hasMirroredSides(bg) ? this.ensureWideIndex(bg, extRect, art, art.wide) : null;
+    const ownIndex = art?.image && art.wide && hasMirroredSides(bg) ? this.ensureWideIndex(bg, extRect, art, art.wide, paintedSides) : null;
     this.bgCache.bind();
     gl.disable(gl.BLEND);
     gl.colorMask(true, true, true, true);
@@ -1091,20 +1112,25 @@ export class GLRenderer {
 
   /**
    * The palette indices of a background's widescreen canvas (see HD_WIDE_INDEX_FS), the extended background's size:
-   * made once for each background and canvas (they follow from the artwork and its palette, not the live colors).
+   * made once for each background and canvas (they follow from the artwork and its palette, not the live colors), and
+   * on a screen's own painted sides (`paintedSides`: not a fight's) for the entries its live palette has taken over.
    */
-  private ensureWideIndex(bg: Surface, extRect: AtlasRect, art: HdImage, wide: HdTexture): WebGLTexture {
+  private ensureWideIndex(bg: Surface, extRect: AtlasRect, art: HdImage, wide: HdTexture, paintedSides: boolean): WebGLTexture {
     const gl = this.gl;
-    const key = `${bg.id}:${bg.version}:${extRect.x},${extRect.y},${extRect.w},${extRect.h}:${art.entry.palette}`;
+    // The candidates: the entries the background uses (usedPaletteHash keeps the list); on painted sides, not the ones
+    // the screen's palette has made something else than the artwork's (see sideEntries). Fights keep them all: their
+    // palette effects (the Desert's sunset glow) are the arena's own, and the sides follow them.
+    this.usedPaletteHash(bg);
+    const base = paintedSides ? hdAssets.basePaletteRow(art.entry.palette) : null;
+    const used = sideEntries(this.usedIndices.get(bg)!.list, base, vga.undarkened.colors, TAKEN_OVER);
+    let taken = 0x811c9dc5;
+    for (let i = 0; i < 256; i++) if (used[i] === 2) taken = Math.imul(taken ^ i, 0x01000193);
+    const key = `${bg.id}:${bg.version}:${extRect.x},${extRect.y},${extRect.w},${extRect.h}:${art.entry.palette}:${taken >>> 0}`;
     if (this.wideIndex && this.wideIndexKey === key && this.wideIndexArt === wide.tex) return this.wideIndex.textures[0];
     if (!this.wideIndex || this.wideIndex.w !== extRect.w || this.wideIndex.h !== extRect.h) {
       this.wideIndex?.dispose();
       this.wideIndex = new RenderTarget(gl, extRect.w, extRect.h, [{ internalFormat: gl.R8UI, format: gl.RED_INTEGER, type: gl.UNSIGNED_BYTE }]);
     }
-    // The candidates: the entries the background uses (usedPaletteHash keeps the list).
-    this.usedPaletteHash(bg);
-    const used = new Uint8Array(256);
-    for (const i of this.usedIndices.get(bg)!.list) used[i] = 1;
     if (!this.usedTex) {
       this.usedTex = createTexture(gl, 256, 1, { internalFormat: gl.R8UI, format: gl.RED_INTEGER, type: gl.UNSIGNED_BYTE }, used);
     } else {
@@ -1333,8 +1359,9 @@ export class GLRenderer {
     // bar: a progress bar drawn as vector graphics in place of its surfaces (index in drawList.bars), else -1.
     // text: letters in the clean HD style, which get a soft halo under the whole run first.
     // frost: a darkened panel (menus, dialogs, the newsroom) whose background is blurred first.
+    // still: a capture shown as its HD still (hd/stills.ts).
     type Run = { hd: boolean; start: number; count: number; mode: number; page: WebGLTexture | null; pw: number; ph: number; bar: number; text: boolean;
-      frost?: DrawCmd };
+      frost?: DrawCmd; still?: DrawCmd };
     const runs: Run[] = [];
     const vectorBars = this.options.hdHud;
     const style = this.fontStyle;
@@ -1353,6 +1380,10 @@ export class GLRenderer {
         continue;
       }
       if (!r || skip(c)) continue;
+      if (c.surf.hdStill?.tex) {
+        if (!shadowPass) runs.push({ hd: false, start: 0, count: 0, mode: -1, page: null, pw: 0, ph: 0, bar: -1, text: false, still: c });
+        continue;
+      }
       // (scenery sprites in parallax: drawn moved; the command is put back before the next one)
       const moved = this.parallaxRect(c);
       if (moved) {
@@ -1417,6 +1448,11 @@ export class GLRenderer {
     for (const run of runs) {
       if (run.frost && frost) {
         this.frostPanel(frost.target, vp, shakeX, shakeY, run.frost);
+        current = '';
+        continue;
+      }
+      if (run.still) {
+        this.drawStill(vp, shakeX, shakeY, run.still);
         current = '';
         continue;
       }
@@ -1492,6 +1528,71 @@ export class GLRenderer {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(this.emptyVao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  /**
+   * Takes the HD stills asked for (hd/stills.ts) from the world drawn into `target`: each one's screen area, the robots
+   * (their coverage, as the lighting's object mask) in color and the rest in grey.
+   */
+  private takeStills(target: RenderTarget, vp: Viewport, count: number, shakeX: number, shakeY: number): void {
+    const gl = this.gl;
+    const w = target.w, h = target.h;
+    if (!this.stillMask || this.stillMask.w !== w || this.stillMask.h !== h) {
+      this.stillMask?.dispose();
+      this.stillMask = new RenderTarget(gl, w, h, [{ internalFormat: gl.R8, format: gl.RED, type: gl.UNSIGNED_BYTE, filter: gl.LINEAR }]);
+    }
+    gl.disable(gl.SCISSOR_TEST);
+    this.stillMask.bind();
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    this.drawSprites(vp, count, shakeX, shakeY, (c) => c.tag !== TAG_HAR || c.mode === BlendMode.SHADOW, 2);
+    for (const s of stillRequests.splice(0)) {
+      if (s.done) continue;
+      const x0 = (s.x + vp.ext + shakeX) * vp.sx, x1 = (s.x + s.w + vp.ext + shakeX) * vp.sx;
+      const y0 = (s.y + shakeY) * vp.sy, y1 = (s.y + s.h + shakeY) * vp.sy;
+      while (this.stills.length >= MAX_STILLS) {
+        const old = this.stills.shift()!;
+        old.rt.dispose();
+        old.still.tex = null;
+      }
+      const f = { internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE, filter: gl.LINEAR };
+      const rt = new RenderTarget(gl, Math.max(1, Math.round(x1 - x0)), Math.max(1, Math.round(y1 - y0)), [f]);
+      rt.bind();
+      gl.disable(gl.BLEND);
+      const p = this.stillTakeProg;
+      p.use();
+      this.bindTex(0, target.textures[0], p, 'u_src');
+      this.bindTex(1, this.stillMask.textures[0], p, 'u_mask');
+      // (framebuffer rows go up, native rows down)
+      p.f4('u_srcRect', x0 / w, (h - y1) / h, (x1 - x0) / w, (y1 - y0) / h);
+      gl.bindVertexArray(this.emptyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      s.tex = rt.textures[0];
+      s.done = true;
+      this.stills.push({ still: s, rt });
+    }
+    gl.bindVertexArray(null);
+    target.bind();
+  }
+
+  /** An HD still in place of its capture (the draw command's rectangle). */
+  private drawStill(vp: Viewport, shakeX: number, shakeY: number, c: DrawCmd): void {
+    const gl = this.gl;
+    const tex = c.surf.hdStill?.tex;
+    if (!tex) return;
+    const view = gl.getParameter(gl.VIEWPORT) as Int32Array;
+    const x0 = Math.round((c.fx + vp.ext + shakeX) * vp.sx), x1 = Math.round((c.fx + c.w + vp.ext + shakeX) * vp.sx);
+    const y0 = Math.round((c.fy + shakeY) * vp.sy), y1 = Math.round((c.fy + c.h + shakeY) * vp.sy);
+    if (x1 <= x0 || y1 <= y0) return;
+    // (framebuffer rows go up, native rows down)
+    gl.viewport(view[0] + x0, view[1] + view[3] - y1, x1 - x0, y1 - y0);
+    gl.disable(gl.BLEND);
+    const p = this.stillDrawProg;
+    p.use();
+    this.bindTex(0, tex, p, 'u_src');
+    gl.bindVertexArray(this.emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.viewport(view[0], view[1], view[2], view[3]);
   }
 
   /**
@@ -1655,7 +1756,7 @@ export class GLRenderer {
     const bgArt = bgIndex >= 0 ? this.hdImages[bgIndex] : null;
     // Background cache resolution (bilinear-magnified beyond that).
     const scale = Math.max(2, Math.min(6, Math.ceil(vp.h / NATIVE_H)));
-    if (bgSurf && extRect) this.ensureBgCache(bgSurf, extRect, scale, bgArt?.image ? bgArt : null);
+    if (bgSurf && extRect) this.ensureBgCache(bgSurf, extRect, scale, bgArt?.image ? bgArt : null, drawList.wideStyle === WIDE_ART);
 
     const target = this.hdTarget!;
     const shakeX = drawList.targetMoveX;
@@ -1664,6 +1765,8 @@ export class GLRenderer {
     const backdrop = this.backdrop && !this.backdropBroken && bgIndex >= 0 && drawList.cmds[bgIndex].surf.source?.key === this.backdrop.replaces
       ? this.backdrop : null;
     const haveBg = !backdrop && !!(bgSurf && extRect && this.bgCache && this.bgRatio);
+    // A screen with a widescreen picture of its background is extended like a fight; one without gets the ambient fill.
+    const wideStyle = drawList.wideStyle === WIDE_ART ? (haveBg && bgArt?.wide ? WIDE_MIRROR : WIDE_AMBIENT) : drawList.wideStyle;
     const isBg = (c: DrawCmd) => bgIndex >= 0 && c === drawList.cmds[bgIndex];
     // Fights with remastered effects: the world (arena, robots, projectiles) is drawn and post-processed first, and
     // the overlay (HUD, announcements, pause menu) is drawn over the result.
@@ -1673,7 +1776,7 @@ export class GLRenderer {
     const geo = this.arenaDepth && fx && haveBg && bgArt ? arenaGeometry.get(bgArt.entry.hash) : null;
     this.parallax = geo ? this.parallaxOf(geo, fx!, vp, shakeX, shakeY) : null;
     // Glows (remap effects) are computed exactly at native resolution and added after the sprites.
-    const deltaExt = drawList.wideStyle === WIDE_AMBIENT ? 0 : Math.round(vp.ext);
+    const deltaExt = wideStyle === WIDE_AMBIENT ? 0 : Math.round(vp.ext);
     // Darkened panels get a frosted background (menus, dialogs, help, the newsroom); they are darkened with it.
     const isShade = (c: DrawCmd) => c.mode === BlendMode.REMAP && c.surf.source?.key === 'menushade';
     const haveDelta = this.renderRemapDelta(count, bgIndex, extRect, deltaExt, (c) => isOverlay(c) || isShade(c));
@@ -1691,7 +1794,7 @@ export class GLRenderer {
     // Non-arena screens keep their 4:3 composition; the sides get an ambient fill afterwards (unless a backdrop paints
     // them).
     const backdropWide = !!backdrop && backdrop.covers[0] <= 0.5 - vp.ext && backdrop.covers[1] >= NATIVE_W + vp.ext - 0.5;
-    const ambient = !backdropWide && drawList.wideStyle === WIDE_AMBIENT && vp.ext > 0.5;
+    const ambient = !backdropWide && wideStyle === WIDE_AMBIENT && vp.ext > 0.5;
     const frameX = Math.round(vp.ext * vp.sx);
     const frameW = Math.min(vp.w - frameX, Math.round(NATIVE_W * vp.sx));
     this.frameScissor = null;
@@ -1760,14 +1863,29 @@ export class GLRenderer {
     // animations, like the main menu's spotlight).
     const hidden = backdrop?.hide;
     const isHidden = (c: DrawCmd) => !!hidden && !!c.surf.source && hidden.some((h) => c.surf.source!.key.startsWith(h));
-    this.drawSprites(vp, count, shakeX, shakeY,
-      (c) => isBg(c) || isOverlay(c) || isHidden(c) || (haveBg && c.mode === BlendMode.SHADOW) || (haveDelta && c.mode === BlendMode.REMAP), 0,
-      { target, is: (c) => isShade(c) && !isOverlay(c) });
+    // HD stills asked for in a fight frame are the world only: without the remastered effects (which draw the overlay
+    // last anyway), that frame's overlay is drawn after them.
+    const stills = stillRequests.length > 0 && drawList.wideStyle === WIDE_MIRROR;
+    const isLateHud = (c: DrawCmd) => stills && !fx && c.tag === TAG_HUD;
+    const skipSprite = (c: DrawCmd) =>
+      isBg(c) || isOverlay(c) || isHidden(c) || (haveBg && c.mode === BlendMode.SHADOW) || (haveDelta && c.mode === BlendMode.REMAP);
+    this.drawSprites(vp, count, shakeX, shakeY, (c) => skipSprite(c) || isLateHud(c), 0, { target, is: (c) => isShade(c) && !isOverlay(c) });
     this.frameScissor = null;
     if (haveDelta) this.applyRemapDelta(target, vp, deltaExt, shakeX, shakeY);
     if (ambient) {
       gl.disable(gl.SCISSOR_TEST);
       this.renderAmbient(target, frameX, frameW);
+    }
+    // HD stills asked for in this fight frame: the world as drawn so far (the arena and the robots; no overlay yet).
+    if (stills) {
+      this.takeStills(target, vp, count, shakeX, shakeY);
+      if (!fx) {
+        target.bind();
+        this.drawSprites(vp, count, shakeX, shakeY, (c) => !isLateHud(c) || skipSprite(c), 0, { target, is: (c) => isShade(c) && !isOverlay(c) });
+      }
+    } else if (stillRequests.length) {
+      // (the fight is over before its frame was drawn: the captures show as they are)
+      for (const s of stillRequests.splice(0)) s.done = true;
     }
     // Effects: particles, lighting and the world post pass; then light shafts from the finished world.
     let scene = target;
