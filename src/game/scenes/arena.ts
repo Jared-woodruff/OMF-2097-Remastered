@@ -95,6 +95,8 @@ export class ArenaScene extends Scene implements ArenaLike {
   /** A round's end is still playing out: a finishing move or the score going on (the credits' cards wait for it). */
   finishing = false;
   winner = 0;
+  /** The round's winner, whose combo and run of hits are scored at the next tick (see defeatHook); -1: none. */
+  private runsToScore = -1;
   /** The fight was given up (the pause menu's QUIT). */
   private quitting = false;
   /** Player 1's health at the start in percent, when less than full (survival). */
@@ -532,6 +534,7 @@ export class ArenaScene extends Scene implements ArenaLike {
       player.score.clearDone();
       player.score.clearRuns();
     }
+    this.runsToScore = -1;
     this.tickTimer.clear();
     this.bk.soundTranslationTable[14] = 10;
     this.bk.soundTranslationTable[15] = 16;
@@ -1027,8 +1030,9 @@ export class ArenaScene extends Scene implements ArenaLike {
       token.selectSprite(0);
       token.setSpriteOverride(true);
     }
-    // (the winner's combo and run of hits end with the round; the loser's run ended with the last hit)
-    score.endRound(winner.px());
+    // (the winner's combo and run of hits end with the round, scored once this tick's hits are in: a projectile's
+    // knockout hit is told after its DEFEAT; the loser's run ended with the last hit)
+    this.runsToScore = winnerId;
     score.rounds++;
     if (pw.ctrl.type !== CtrlType.AI && pl.ctrl.type === CtrlType.AI) score.victory(harHealthPercent(wh));
     if (score.rounds >= Math.ceil(this.rounds / 2)) {
@@ -1130,6 +1134,10 @@ export class ArenaScene extends Scene implements ArenaLike {
     const hars = objs.map(harData);
     this.pushPlayers();
     this.stateTicks++;
+    if (this.runsToScore >= 0) {
+      gs.getPlayer(this.runsToScore).score.endRound(objs[this.runsToScore].px());
+      this.runsToScore = -1;
+    }
     gs.getPlayer(0).score.tick();
     gs.getPlayer(1).score.tick();
     for (let i = 0; i < 2; i++) {

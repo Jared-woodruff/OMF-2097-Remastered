@@ -2,8 +2,9 @@
 // run of consecutive hits (or a combo) ends with the round it was made in: scored at the knockout, not in the next
 // round, where the first hit taken or recovery scored it ("16 consecutive hits" while the opponent was unharmed).
 import { afterEach, describe, expect, it } from 'vitest';
+import type { HarEvent } from '../controller/controller';
 import { setKeyState } from '../controller/input';
-import { SceneId } from '../game/constants';
+import { HarEventType, SceneId } from '../game/constants';
 import { ARENA_STATE_FIGHTING, harData } from '../game/objects/har';
 import type { ArenaScene } from '../game/scenes/arena';
 import { ChrScore } from '../game/score';
@@ -58,6 +59,8 @@ describe.skipIf(!hasGameData)('a run of hits', () => {
       setKeyState(k, false);
     }
     expect(score.rounds).toBe(1);
+    // (scored on the arena's next tick, once the knockout's hit pause is over)
+    for (let i = 0; i < 40 && score.consecutiveHits > 0; i++) run.advance(50);
     expect(score.consecutiveHits).toBe(0);
     expect(score.texts.some((t) => /^7 consecutive hits/i.test(t.text.str))).toBe(true);
     // On to round two: nothing of round one's runs.
@@ -65,6 +68,21 @@ describe.skipIf(!hasGameData)('a run of hits', () => {
     expect(arena.round).toBe(1);
     const p2 = gs.getPlayer(1).score;
     expect([score.consecutiveHits, score.comboHits, p2.consecutiveHits, p2.comboHits]).toEqual([0, 0, 0, 0]);
+  });
+
+  it("counts a projectile's knockout hit, which is told after the knockout", () => {
+    const { gs, run, arena } = fight();
+    const score = gs.getPlayer(0).score;
+    for (let i = 0; i < 3; i++) score.hit(100);
+    // A projectile's knockout, in the order the robots tell it: the defeat, then the hit that dealt it.
+    const hook = (e: HarEvent) => (arena as unknown as { harHook(e: HarEvent): void }).harHook(e);
+    harData(gs.findObject(gs.getPlayer(1).harObjId)!).health = 0;
+    hook({ type: HarEventType.DEFEAT, playerId: 1 });
+    hook({ type: HarEventType.TAKE_HIT_PROJECTILE, playerId: 1, move: { points: 100 } as never });
+    for (let i = 0; i < 40 && score.consecutiveHits > 0; i++) run.advance(50);
+    expect(score.texts.some((t) => /^4 consecutive hits/i.test(t.text.str))).toBe(true);
+    expect(score.texts.some((t) => /^4 hit combo/i.test(t.text.str))).toBe(true);
+    expect([score.consecutiveHits, score.comboHits]).toEqual([0, 0]);
   });
 });
 

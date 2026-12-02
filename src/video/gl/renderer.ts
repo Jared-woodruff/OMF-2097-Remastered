@@ -1863,9 +1863,13 @@ export class GLRenderer {
     // animations, like the main menu's spotlight).
     const hidden = backdrop?.hide;
     const isHidden = (c: DrawCmd) => !!hidden && !!c.surf.source && hidden.some((h) => c.surf.source!.key.startsWith(h));
-    this.drawSprites(vp, count, shakeX, shakeY,
-      (c) => isBg(c) || isOverlay(c) || isHidden(c) || (haveBg && c.mode === BlendMode.SHADOW) || (haveDelta && c.mode === BlendMode.REMAP), 0,
-      { target, is: (c) => isShade(c) && !isOverlay(c) });
+    // HD stills asked for in a fight frame are the world only: without the remastered effects (which draw the overlay
+    // last anyway), that frame's overlay is drawn after them.
+    const stills = stillRequests.length > 0 && drawList.wideStyle === WIDE_MIRROR;
+    const isLateHud = (c: DrawCmd) => stills && !fx && c.tag === TAG_HUD;
+    const skipSprite = (c: DrawCmd) =>
+      isBg(c) || isOverlay(c) || isHidden(c) || (haveBg && c.mode === BlendMode.SHADOW) || (haveDelta && c.mode === BlendMode.REMAP);
+    this.drawSprites(vp, count, shakeX, shakeY, (c) => skipSprite(c) || isLateHud(c), 0, { target, is: (c) => isShade(c) && !isOverlay(c) });
     this.frameScissor = null;
     if (haveDelta) this.applyRemapDelta(target, vp, deltaExt, shakeX, shakeY);
     if (ambient) {
@@ -1873,10 +1877,15 @@ export class GLRenderer {
       this.renderAmbient(target, frameX, frameW);
     }
     // HD stills asked for in this fight frame: the world as drawn so far (the arena and the robots; no overlay yet).
-    if (stillRequests.length) {
-      if (drawList.wideStyle === WIDE_MIRROR) this.takeStills(target, vp, count, shakeX, shakeY);
+    if (stills) {
+      this.takeStills(target, vp, count, shakeX, shakeY);
+      if (!fx) {
+        target.bind();
+        this.drawSprites(vp, count, shakeX, shakeY, (c) => !isLateHud(c) || skipSprite(c), 0, { target, is: (c) => isShade(c) && !isOverlay(c) });
+      }
+    } else if (stillRequests.length) {
       // (the fight is over before its frame was drawn: the captures show as they are)
-      else for (const s of stillRequests.splice(0)) s.done = true;
+      for (const s of stillRequests.splice(0)) s.done = true;
     }
     // Effects: particles, lighting and the world post pass; then light shafts from the finished world.
     let scene = target;

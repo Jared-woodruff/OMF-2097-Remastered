@@ -788,7 +788,7 @@ export class AudioSystem {
   /** A welder's arc (the VS screen's welder at work): a sputtering crackle, panned to where it is (-100..100). */
   weld(pan: number): void {
     const ctx = this.ctx, noise = this.noise();
-    if (!ctx || !noise || !this.mix || !this.ambience || ctx.currentTime < this.weldUntil) return;
+    if (!ctx || !noise || !this.mix || !this.ambience || this.soundVolume <= 0 || ctx.currentTime < this.weldUntil) return;
     const t = ctx.currentTime;
     const dur = 0.45 + Math.random() * 0.3;
     this.weldUntil = t + dur;
@@ -823,8 +823,9 @@ export class AudioSystem {
   /** A jet flying over (the desert's): its roar rising as it comes and falling as it goes by, panned (-100..100). */
   jet(pan: number): void {
     const ctx = this.ctx, noise = this.noise();
-    // (a formation is one roar)
-    if (!ctx || !noise || !this.mix || !this.ambience || ctx.currentTime < this.jetQuietUntil) return;
+    // (a formation is one roar; none with the sound off: its exponential envelope cannot rise to a volume of 0, and
+    // would throw in the middle of the fight's tick)
+    if (!ctx || !noise || !this.mix || !this.ambience || this.soundVolume <= 0 || ctx.currentTime < this.jetQuietUntil) return;
     const t = ctx.currentTime, dur = 2.8, peak = 1;
     this.jetQuietUntil = t + 1;
     const src = ctx.createBufferSource();

@@ -113,6 +113,38 @@ describe.skipIf(!hasGameData)('the screens around the fights', () => {
   });
 });
 
+describe("the places' sounds with the sound volume at 0", () => {
+  it('play no jet or welder (a jet cannot ramp its volume to 0, and would throw in the fight)', () => {
+    const made: string[] = [];
+    // (Web Audio's exponential ramps reject a target of 0, like browsers do)
+    const param = () => ({
+      value: 0, setValueAtTime() {}, linearRampToValueAtTime() {},
+      exponentialRampToValueAtTime(v: number) { if (v === 0) throw new RangeError('target 0'); },
+    });
+    const node = (kind: string) => () => {
+      made.push(kind);
+      return { connect: (n: unknown) => n, start() {}, stop() {}, gain: param(), frequency: param(), Q: param(), pan: param(), type: '', buffer: null, loop: false };
+    };
+    const ctx = { currentTime: 10, createBufferSource: node('source'), createBiquadFilter: node('filter'), createGain: node('gain'), createStereoPanner: node('panner') };
+    const a = audio as unknown as Record<string, unknown>;
+    const keys = ['ctx', 'mix', 'noiseBuffer', 'ambience', 'soundVolume', 'jetQuietUntil', 'weldUntil'];
+    const saved = Object.fromEntries(keys.map((k) => [k, a[k]]));
+    try {
+      Object.assign(a, { ctx, mix: {}, noiseBuffer: { duration: 2 }, ambience: true, soundVolume: 0, jetQuietUntil: 0, weldUntil: 0 });
+      expect(() => {
+        audio.jet(40);
+        audio.weld(-20);
+      }).not.toThrow();
+      expect(made).toEqual([]);
+      a.soundVolume = 0.5;
+      audio.jet(40);
+      expect(made.length).toBeGreaterThan(0);
+    } finally {
+      Object.assign(a, saved);
+    }
+  });
+});
+
 describe("a screen's painted widescreen sides", () => {
   // END1's: its artwork has entry 0 dark blue (its shadow), the game makes it black; entry 106 is a grey VGA's 6 bits
   // round one apart; entry 40 is a robot color of the player's on the tournaments' screens.
