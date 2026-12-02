@@ -22,6 +22,25 @@ export function hasMirroredSides(ext: Surface): boolean {
   return !readyMade.has(ext);
 }
 
+/**
+ * The palette entries a painted widescreen canvas's sides may be drawn through (HD_WIDE_INDEX_FS's u_used): 1 for each
+ * entry the background uses; with the artwork's palette (`base`, RGBA), 2 for those of them the live palette (`live`,
+ * RGB) has made something else than the artwork's, more than `tolerance` on a channel. A screen's painted sides leave
+ * those out (the game's black of entry 0, the player's robot colors on the tournaments' screens): drawn through them,
+ * the painting would take their colors. Fights pass no `base`: their palette effects are the arena's own.
+ */
+export function sideEntries(used: ArrayLike<number>, base: Uint8Array | null, live: Uint8Array, tolerance: number): Uint8Array {
+  const out = new Uint8Array(256);
+  for (let k = 0; k < used.length; k++) {
+    const i = used[k];
+    out[i] = 1;
+    if (!base) continue;
+    const d = Math.max(Math.abs(base[i * 4] - live[i * 3]), Math.abs(base[i * 4 + 1] - live[i * 3 + 1]), Math.abs(base[i * 4 + 2] - live[i * 3 + 2]));
+    if (d > tolerance) out[i] = 2;
+  }
+  return out;
+}
+
 export function extendedBackground(bg: Surface): Surface {
   const hit = cache.get(bg);
   if (hit && hit.version === bg.version) return hit.surf;

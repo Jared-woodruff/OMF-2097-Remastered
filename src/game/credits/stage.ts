@@ -41,6 +41,14 @@ interface Bolt { img: number; x: number; y: number; w: number; h: number; life: 
 interface Star { x: number; y: number; z: number; p: number }
 
 const MANIFEST = 'hd/menu/layers.json';
+/**
+ * Slower frames than this (ms, averaged over the show's first seconds) turn the light canvases down to LIGHT_SCALE of
+ * their resolution (their lights are soft: a half-sized canvas, a quarter of the pixels, looks the same).
+ */
+const SLOW_FRAME_MS = 22;
+const LIGHT_SCALE = 0.5;
+/** Seconds of frames measured before deciding (the first ones load pictures). */
+const MEASURE_FROM = 2, MEASURE_TO = 12;
 const COLORS = ['#ffffff', '#ffe7b0', '#9fe9ff', '#ff9ad8', '#ffd84a'];
 /** The intro's lightning (its big strike: the other bolts end in a digit), drawn in the clouds. */
 const BOLTS = ['credits/title/strike.webp'];
@@ -89,6 +97,17 @@ export class Stage {
   private time = 0;
   private embers: Spark[] = [];
   private emberCount = 0;
+  /**
+   * The light canvases at a lower resolution: the frames came too slowly (a browser that draws canvases and lays the
+   * pictures over each other on the processor, as Linux's can: the show stuttered, and its song with it).
+   */
+  private light = false;
+  /** Frame time (ms, averaged) and how long the show has been measured (s). */
+  private frameMs = 0;
+  private measured = 0;
+  private lastFrame = 0;
+  /** Whether each light canvas (back, mid, front) holds anything (an empty one is not cleared and drawn again). */
+  private drawn = [true, true, true];
   ready = false;
 
   constructor(private calm: boolean) {
@@ -144,7 +163,8 @@ export class Stage {
 
   resize(): void {
     const W = window.innerWidth, H = window.innerHeight;
-    this.k = Math.min(window.devicePixelRatio || 1, 1.5, 2560 / Math.max(1, W));
+    this.k = Math.min(window.devicePixelRatio || 1, 1.5, 2560 / Math.max(1, W)) * (this.light ? LIGHT_SCALE : 1);
+    this.drawn = [true, true, true];
     for (const c of [this.back, this.mid, this.front]) {
       c.width = Math.max(1, Math.round(W * this.k));
       c.height = Math.max(1, Math.round(H * this.k));
@@ -216,9 +236,50 @@ export class Stage {
     this.horizon.style.transform = `translateY(${(hy - this.h).toFixed(1)}px)`;
     this.horizon.style.opacity = clamp01(look.dawn * 1.2).toFixed(3);
     this.el.style.setProperty('--veil', look.veil.toFixed(3));
-    this.drawBack(dt);
-    this.drawMid(dt, level);
-    this.drawFront(dt);
+    this.measure();
+    const L = look;
+    this.drawLayer(0, (L.stars > 0.01) || (L.searchlights > 0.01 && !this.calm) || this.skyBolts.length > 0, () => this.drawBack(dt));
+    this.drawLayer(1, L.lit > 0.01 || this.embers.length > 0 || (!this.calm && L.veil < 0.9), () => this.drawMid(dt, level));
+    this.drawLayer(2, this.sparks.length > 0 || this.rings.length > 0, () => this.drawFront(dt));
+  }
+
+  /**
+   * Draws a light canvas when it has anything to show; an empty one is cleared once and hidden (not drawn again, and
+   * not laid over the others).
+   */
+  private drawLayer(i: number, busy: boolean, draw: () => void): void {
+    const canvas = [this.back, this.mid, this.front][i];
+    if (busy) {
+      if (!this.drawn[i]) canvas.style.visibility = '';
+      draw();
+      this.drawn[i] = true;
+    } else if (this.drawn[i]) {
+      const c = [this.bctx, this.mctx, this.fctx][i];
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.style.visibility = 'hidden';
+      this.drawn[i] = false;
+    }
+  }
+
+  /** Times the frames over the show's first seconds; too slow, and the light canvases go down in resolution. */
+  private measure(): void {
+    const now = performance.now();
+    const ms = this.lastFrame ? now - this.lastFrame : 0;
+    this.lastFrame = now;
+    // (a pause, a hidden window: not frames)
+    if (this.light || ms <= 0 || ms > 250 || !this.ready) return;
+    this.measured += ms / 1000;
+    if (this.measured < MEASURE_FROM) return;
+    this.frameMs = this.frameMs ? this.frameMs * 0.95 + ms * 0.05 : ms;
+    if (this.measured < MEASURE_TO) return;
+    if (this.frameMs > SLOW_FRAME_MS) {
+      this.light = true;
+      this.resize();
+    } else {
+      // (fast enough: no more measuring)
+      this.measured = -Infinity;
+    }
   }
 
   /** The layers' colors at night and at dawn. */

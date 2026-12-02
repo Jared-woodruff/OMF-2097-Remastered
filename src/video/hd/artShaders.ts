@@ -176,14 +176,27 @@ void main() {
     // Transparency keyed from this surface's own pixels (bilinear coverage for smooth edges); with flag 4 only the
     // pixels in a robot's own colors count (the VS screen's robots carry pieces of the background).
     bool own = (v_p3.y & 4) != 0;
-    vec2 p = v_nuv - 0.5;
-    ivec2 b = ivec2(floor(p));
-    vec2 t = p - floor(p);
-    float m00 = keptAt(b, own);
-    float m10 = keptAt(b + ivec2(1, 0), own);
-    float m01 = keptAt(b + ivec2(0, 1), own);
-    float m11 = keptAt(b + ivec2(1, 1), own);
-    hd.a *= mix(mix(m00, m10, t.x), mix(m01, m11, t.x), t.y);
+    if (own) {
+      vec2 p = v_nuv - 0.5;
+      ivec2 b = ivec2(floor(p));
+      vec2 t = p - floor(p);
+      float m00 = keptAt(b, own);
+      float m10 = keptAt(b + ivec2(1, 0), own);
+      float m01 = keptAt(b + ivec2(0, 1), own);
+      float m11 = keptAt(b + ivec2(1, 1), own);
+      hd.a *= mix(mix(m00, m10, t.x), mix(m01, m11, t.x), t.y);
+    } else {
+      // A cut-out with its background color keyed (the robot select screen's highlighted robot over the cursor's
+      // color): inside and outside the native pixels as they are; across their edge (a native pixel either way) the
+      // artwork's own outline, where it parts from the keyed color. The native steps showed at HD size.
+      ivec2 n0 = ivec2(floor(v_nuv));
+      float kept = 0.0;
+      for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) kept += keptAt(n0 + ivec2(i, j), false);
+      }
+      if (kept < 0.5) discard;
+      if (kept < 8.5) hd.a *= smoothstep(0.05, 0.2, length(c - basePal(g_transparency)));
+    }
     if (hd.a <= 0.002) discard;
   }
   if (u_shadowPass == 2) {
@@ -320,6 +333,8 @@ void main() {
  * entry is looked for among the mirrored ones nearby, then among all the background's. (The mirrored entries are kept
  * wherever they fit: entries of alike colors, even neighbors in a ramp, can change differently in the palette's
  * effects; the Desert's sky has some that its sunset glow moves and some that it leaves.)
+ * On the other screens' painted sides, the entries their live palette has taken over (u_used 2) are not used at all:
+ * the game's black of END1's entry 0, painted dark blue, drew the mirrored shadow of the middle black onto them.
  */
 export const HD_WIDE_INDEX_FS = `#version 300 es
 precision highp float;
@@ -332,7 +347,7 @@ uniform sampler2D u_art;    // the widescreen canvas, premultiplied, opaque
 uniform usampler2D u_atlas;
 uniform sampler2D u_basePal;
 uniform int u_baseRow;
-uniform usampler2D u_used;  // 256x1: 1 for the entries the original background uses
+uniform usampler2D u_used;  // 256x1: 1 for the entries the original background uses, 2 for those not to use on the sides
 uniform vec4 u_rect;        // extended background in the atlas: x, y, w, h
 uniform float u_extNative;  // native pixels of extension on each side of the extended background
 out uvec4 o_index;
@@ -343,6 +358,9 @@ vec3 basePal(int i) {
 int rawAt(ivec2 p) {
   p = clamp(p, ivec2(0), ivec2(u_rect.zw) - 1);
   return int(texelFetch(u_atlas, ivec2(u_rect.xy) + p, 0).r);
+}
+uint usedAt(int i) {
+  return texelFetch(u_used, ivec2(clamp(i, 0, 255), 0), 0).r;
 }
 // How well an entry must match the canvas to be used (a painted sky only somewhat redder than the mirrored one keeps
 // the mirror's; sand painted where the mirror has a pipe does not), and how far around a pixel other mirrored entries
@@ -367,19 +385,23 @@ void main() {
   }
   c /= 9.0;
   // (HD_BGART_FS matches each HD pixel among the 3x3 native pixels around it)
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      if (matchDistance(c, basePal(rawAt(n + ivec2(i, j)))) <= GOOD) {
-        o_index = uvec4(uint(own), 0u, 0u, 0u);
-        return;
+  if (usedAt(own) != 2u) {
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        int raw = rawAt(n + ivec2(i, j));
+        if (usedAt(raw) != 2u && matchDistance(c, basePal(raw)) <= GOOD) {
+          o_index = uvec4(uint(own), 0u, 0u, 0u);
+          return;
+        }
       }
     }
   }
-  int best = own;
+  int best = -1;
   float bestD = 1e9;
   for (int j = -NEAR; j <= NEAR; j += 2) {
     for (int i = -NEAR; i <= NEAR; i += 2) {
       int raw = rawAt(n + ivec2(i, j));
+      if (usedAt(raw) == 2u) continue;
       float d = matchDistance(c, basePal(raw)) + 0.03 * length(vec2(float(i), float(j))) / float(NEAR);
       if (d < bestD) {
         bestD = d;
@@ -389,7 +411,7 @@ void main() {
   }
   if (bestD > GOOD) {
     for (int k = 0; k < 256; k++) {
-      if (texelFetch(u_used, ivec2(k, 0), 0).r == 0u) continue;
+      if (usedAt(k) != 1u) continue;
       float d = matchDistance(c, basePal(k)) + 0.03;
       if (d < bestD) {
         bestD = d;
@@ -397,5 +419,5 @@ void main() {
       }
     }
   }
-  o_index = uvec4(uint(best), 0u, 0u, 0u);
+  o_index = uvec4(uint(best >= 0 ? best : own), 0u, 0u, 0u);
 }`;

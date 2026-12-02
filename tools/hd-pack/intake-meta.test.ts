@@ -32,8 +32,11 @@ export interface MetaEntry {
   recolor: string;
   /** Scene files using the image (to disambiguate identical pixels drawn with different palettes). */
   files: string[];
-  /** For backgrounds of the arenas: the widescreen canvas (extended background, WIDE_EXT native pixels per side). */
-  wide?: { output: string; width: number; height: number };
+  /**
+   * For backgrounds: the widescreen canvas (extended background, WIDE_EXT native pixels per side); `mirror` when it is
+   * painted around the background's left half mirrored onto its right (the VS screen shows it that way).
+   */
+  wide?: { output: string; width: number; height: number; mirror?: boolean };
 }
 
 export interface DerivedEntry {
@@ -82,7 +85,7 @@ function bundleOf(dir: string): string {
 
 it.skipIf(!hasGameData || !PACK)('HD asset import metadata', () => {
   const cat = buildCatalog(GAMEDATA_DIR);
-  const jobs = new Map<string, { output: string; width: number; height: number; transparent: boolean }>();
+  const jobs = new Map<string, { output: string; width: number; height: number; transparent: boolean; mirror_middle?: boolean }>();
   for (const line of fs.readFileSync(path.join(PACK!, 'jobs.jsonl'), 'utf8').split('\n')) {
     if (!line.trim()) continue;
     const j = JSON.parse(line);
@@ -127,7 +130,9 @@ it.skipIf(!hasGameData || !PACK)('HD asset import metadata', () => {
     };
     if (item.kind === 'background') {
       const wide = jobs.get(`bgwide/${item.dir.split('/')[1]}`);
-      if (wide && delivered(wide.output)) e.wide = { output: wide.output, width: wide.width, height: wide.height };
+      if (wide && delivered(wide.output)) {
+        e.wide = { output: wide.output, width: wide.width, height: wide.height, ...(wide.mirror_middle ? { mirror: true } : {}) };
+      }
     }
     entries.push(e);
   };

@@ -33,3 +33,6 @@ Thumbs.db
 
 # Local tool settings
 .claude/
+
+# Art requests handed to an image AI (HANDOFF.md in it; the results are imported into hd-pack/)
+/art-handoff/

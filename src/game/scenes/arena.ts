@@ -530,6 +530,7 @@ export class ArenaScene extends Scene implements ArenaLike {
       obj.setVel(0, 0);
       obj.direction = dir[i];
       player.score.clearDone();
+      player.score.clearRuns();
     }
     this.tickTimer.clear();
     this.bk.soundTranslationTable[14] = 10;
@@ -1026,6 +1027,8 @@ export class ArenaScene extends Scene implements ArenaLike {
       token.selectSprite(0);
       token.setSpriteOverride(true);
     }
+    // (the winner's combo and run of hits end with the round; the loser's run ended with the last hit)
+    score.endRound(winner.px());
     score.rounds++;
     if (pw.ctrl.type !== CtrlType.AI && pl.ctrl.type === CtrlType.AI) score.victory(harHealthPercent(wh));
     if (score.rounds >= Math.ceil(this.rounds / 2)) {
@@ -1133,7 +1136,8 @@ export class ArenaScene extends Scene implements ArenaLike {
       const hp = hars[i].health / hars[i].healthMax;
       let en = 0;
       if (hars[i].endurance >= 0) en = Math.max(0, Math.min(1, (hars[i].enduranceMax - hars[i].endurance) / hars[i].enduranceMax));
-      this.healthBars[i].setProgress(hp * 100, !gs.warpSpeed);
+      // (any health left shows: less than one percent would draw an empty bar, as if the robot were down)
+      this.healthBars[i].setProgress(hars[i].health > 0 ? Math.max(1, hp * 100) : 0, !gs.warpSpeed);
       this.enduranceBars[i].setProgress(en * 100, !gs.warpSpeed);
       this.enduranceBars[i].setFlashing(en * 100 < 50, 8);
       this.healthBars[i].tick();

@@ -216,4 +216,21 @@ export class ChrScore {
     this.comboHitScore = 0;
     return ret;
   }
+
+  /**
+   * The round is won: the combo and the run of consecutive hits still going are scored now, in the round they were
+   * made (else the next round's first hit or recovery scored them: a bonus for hits the opponent never took there).
+   */
+  endRound(x: number): void {
+    this.endCombo(x);
+    this.interrupt(x);
+  }
+
+  /** A new round: nothing of the round before goes on (see endRound). */
+  clearRuns(): void {
+    this.consecutiveHits = 0;
+    this.consecutiveHitScore = 0;
+    this.comboHits = 0;
+    this.comboHitScore = 0;
+  }
 }

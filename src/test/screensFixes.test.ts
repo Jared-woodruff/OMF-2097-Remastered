@@ -1,0 +1,141 @@
+// Reports #27, #33, #34 and #35: Kreissack's warning on the VS screen fits the screen under a title no robot covers;
+// the holding bay hums and its welder crackles, jets roar over the desert; the screens other than fights show their
+// widescreen pictures where they have them, drawn through the palette entries that keep the artwork's colors; the
+// newsroom's photos have pictures in the remastered look.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { audio } from '../audio/audio';
+import { HarId, HarState, PilotId, SceneId } from '../game/constants';
+import { arenaScreengrabWinner, harScreencapsCompress, SCREENCAP_POSE } from '../game/harScreencap';
+import { harData } from '../game/objects/har';
+import { setPlayerPilot } from '../game/quickFight';
+import type { VsScene } from '../game/scenes/vs';
+import { settings } from '../game/settings';
+import { drawList, WIDE_ART, WIDE_MIRROR } from '../video/draw';
+import { sideEntries } from '../video/hd/extend';
+import { stillRequests } from '../video/hd/stills';
+import { createGame, hasGameData, HeadlessRunner } from './harness';
+
+afterEach(() => vi.restoreAllMocks());
+
+describe.skipIf(!hasGameData)("Kreissack's warning (difficulty too low for him)", () => {
+  function kreissack() {
+    const gs = createGame(SceneId.MELEE);
+    gs.setupAi(1);
+    setPlayerPilot(gs, 0, 1, HarId.JAGUAR);
+    setPlayerPilot(gs, 1, PilotId.KREISSACK, HarId.NOVA);
+    settings().gameplay.difficulty = 1;
+    gs.swapScene(SceneId.VS);
+    new HeadlessRunner(gs).advance(200);
+    const vs = gs.sc as VsScene;
+    drawList.begin();
+    gs.render();
+    return { gs, vs, cmds: drawList.cmds.slice(0, drawList.count) };
+  }
+
+  it('ends on the screen', () => {
+    const { vs, cmds } = kreissack();
+    expect((vs as unknown as { easyKreissack: boolean }).easyKreissack).toBe(true);
+    const words = cmds.filter((c) => c.surf.source?.kind === 'font' && c.y >= 100);
+    expect(words.length).toBeGreaterThan(20);
+    expect(Math.max(...words.map((c) => c.y + c.h))).toBeLessThanOrEqual(200);
+  });
+
+  it('comes under the title, which is drawn over the robots', () => {
+    const { vs, cmds } = kreissack();
+    expect(vs.vsText?.str).toMatch(/kreissack/i);
+    const title = cmds.findIndex((c) => c.surf.source?.kind === 'font' && c.y < 12);
+    const robot = cmds.findLastIndex((c) => c.surf.source?.key?.startsWith('VS.BK/5/'));
+    expect(robot).toBeGreaterThanOrEqual(0);
+    expect(title).toBeGreaterThan(robot);
+  });
+});
+
+describe.skipIf(!hasGameData)("the places' sounds", () => {
+  it('the holding bay hums while the VS screen shows, and its welder crackles', () => {
+    const hum = vi.spyOn(audio, 'startHum');
+    const stop = vi.spyOn(audio, 'stopHum');
+    const weld = vi.spyOn(audio, 'weld');
+    const gs = createGame(SceneId.MELEE);
+    gs.setupAi(1);
+    gs.swapScene(SceneId.VS);
+    expect(hum).toHaveBeenCalledTimes(1);
+    new HeadlessRunner(gs).advance(20000);
+    expect(weld).toHaveBeenCalled();
+    expect(Math.abs(weld.mock.calls[0][0])).toBeLessThanOrEqual(100);
+    gs.swapScene(SceneId.MENU);
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it('jets roar over the desert', () => {
+    const jet = vi.spyOn(audio, 'jet');
+    const gs = createGame(SceneId.MENU);
+    gs.matchSettings.hazards = true;
+    gs.swapScene(SceneId.ARENA4);
+    const run = new HeadlessRunner(gs);
+    for (let t = 0; t < 120000 && jet.mock.calls.length === 0; t += 500) {
+      // (nobody gets hurt: only the jets matter)
+      for (let i = 0; i < 2; i++) harData(gs.findObject(gs.getPlayer(i).harObjId)!).health = 200;
+      run.advance(500);
+    }
+    expect(jet).toHaveBeenCalled();
+  });
+});
+
+describe.skipIf(!hasGameData)('the screens around the fights', () => {
+  it('show their widescreen pictures where they have them (fights extend the arena)', () => {
+    const gs = createGame(SceneId.MENU);
+    drawList.begin();
+    gs.render();
+    expect(drawList.wideStyle).toBe(WIDE_ART);
+    gs.swapScene(SceneId.ARENA0);
+    drawList.begin();
+    gs.render();
+    expect(drawList.wideStyle).toBe(WIDE_MIRROR);
+  });
+
+  it("the newsroom's photos ask for their pictures in the remastered look", () => {
+    stillRequests.length = 0;
+    const gs = createGame(SceneId.MENU);
+    gs.swapScene(SceneId.ARENA0);
+    const run = new HeadlessRunner(gs);
+    run.advance(4000);
+    const o1 = gs.findObject(gs.getPlayer(0).harObjId)!;
+    harData(o1).state = HarState.VICTORY;
+    arenaScreengrabWinner(gs);
+    const caps = gs.getPlayer(0).screencaps;
+    const raw = caps.raw[SCREENCAP_POSE]!;
+    expect(raw.hdStill).toBeTruthy();
+    expect(stillRequests).toContain(raw.hdStill);
+    expect([raw.hdStill!.w, raw.hdStill!.h]).toEqual([raw.w, raw.h]);
+    // (the newsroom's grey copy shows the same picture)
+    harScreencapsCompress(caps, (gs.sc as unknown as { bk: { palettes: never[] } }).bk.palettes[0], SCREENCAP_POSE);
+    expect(caps.cap[SCREENCAP_POSE]!.hdStill).toBe(raw.hdStill);
+  });
+});
+
+describe("a screen's painted widescreen sides", () => {
+  // END1's: its artwork has entry 0 dark blue (its shadow), the game makes it black; entry 106 is a grey VGA's 6 bits
+  // round one apart; entry 40 is a robot color of the player's on the tournaments' screens.
+  const base = new Uint8Array(256 * 4);
+  const live = new Uint8Array(256 * 3);
+  const set = (i: number, b: number[], l: number[]) => {
+    base.set([...b, 255], i * 4);
+    live.set(l, i * 3);
+  };
+  set(0, [0, 12, 32], [0, 0, 0]);
+  set(6, [0, 40, 97], [0, 40, 97]);
+  set(106, [36, 36, 36], [35, 35, 35]);
+  set(40, [60, 60, 60], [252, 220, 0]);
+  const used = [0, 6, 40, 106];
+
+  it('leave out the entries the live palette has made something else than the artwork', () => {
+    const e = sideEntries(used, base, live, 8);
+    expect([e[0], e[6], e[40], e[106]]).toEqual([2, 1, 2, 1]);
+    expect(e.reduce((n, v) => n + (v ? 1 : 0), 0)).toBe(4);
+  });
+
+  it("fights keep them all (the arenas' palette effects are their own)", () => {
+    const e = sideEntries(used, null, live, 8);
+    expect([e[0], e[6], e[40], e[106]]).toEqual([1, 1, 1, 1]);
+  });
+});

@@ -198,6 +198,8 @@ for the F keys
 - Player colors, fades and flashes still work: they are mapped onto the HD pixels live
 - Widescreen arenas whose paintings have depth: the camera's moves give them parallax, and light falls on them by their
   shape
+- Widescreen paintings for the screens around the fights too: the pilot select, the holding bay, the news, the
+  tournaments and the ending
 - Smooth motion between game ticks, bloom, a crisp HUD, and text in a sharp typeface fitted to the original fonts
 
 </td>

@@ -78,6 +78,8 @@ export interface Settings {
     acoustics: boolean;
     /** A low thump under heavy impacts. */
     impactBass: boolean;
+    /** The places' sounds (the remaster's): the holding bay's machinery and welder, the desert's jets. */
+    ambience: boolean;
     /** Where the player's own music replaces the soundtrack: nowhere, in fights, or everywhere. */
     myMusic: 'off' | 'fights' | 'always';
     /** The announcer (audio/announcer.ts): off, or its voice. */
@@ -203,7 +205,7 @@ export function defaultSettings(): Settings {
       fxImpact: true,
       fxAtmosphere: true,
     },
-    sound: { soundVol: 7, musicVol: 6, enhancedMusic: true, acoustics: true, impactBass: true, myMusic: 'fights', announcer: 'male' },
+    sound: { soundVol: 7, musicVol: 6, enhancedMusic: true, acoustics: true, impactBass: true, ambience: true, myMusic: 'fights', announcer: 'male' },
     gameplay: { speed: 5, fightMode: 0, power1: 5, power2: 5, hazards: true, difficulty: 1, rounds: 1, saveReplays: true, victoryScreens: true, fightCamera: false },
     advanced: {
       rehitMode: false,

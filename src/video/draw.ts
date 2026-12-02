@@ -89,9 +89,13 @@ export const TAG_HAR = 2;
 export const TAG_HUD = 3;
 export const TAG_MENU = 4;
 
-/** How the remastered renderer fills widescreen sides: blurred "ambient" copy of the frame, or the extended scene. */
+/**
+ * How the remastered renderer fills widescreen sides: blurred "ambient" copy of the frame, the extended scene (fights),
+ * or the scene's own widescreen picture where its background has one (other screens: else the ambient fill).
+ */
 export const WIDE_AMBIENT = 0;
 export const WIDE_MIRROR = 1;
+export const WIDE_ART = 2;
 
 class DrawList {
   cmds: DrawCmd[] = [];
