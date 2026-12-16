@@ -1,11 +1,12 @@
 // The credits' stage: the main menu's painted city (public/hd/menu: the sky, the city, the two towers, the statue of a
-// robot and the statue in the spotlight, two rows of crowd, see video/stage/parallax.ts) as pictures in the page, under a
-// camera that rises and sinks through their depths, graded from night (the title) to dawn (the end titles). Canvases
-// hold the light: behind the city, the stars, lightning in the clouds (the intro's own bolts) and searchlights; over it,
-// the spotlight on the statue with its dust and rising embers; in front of everything (the titles, and the game in the
-// fights), sparks and shockwaves. Positions are in the game's native pixels (320 x 200 on the screen, as the menu draws
+// robot and the statue in the spotlight, two rows of crowd, see video/stage/parallax.ts) under a camera that rises and
+// sinks through their depths, graded from night (the title) to dawn (the end titles), and its light: behind the city, the
+// stars, lightning in the clouds (the intro's own bolts) and searchlights; over it, the spotlight on the statue with its
+// dust and rising embers. The graphics card draws it, in one canvas (stageGl.ts). In front of everything (the titles),
+// sparks on a canvas of their own. Positions are in the game's native pixels (320 x 200 on the screen, as the menu draws
 // the layers).
 import { clamp01, lerp } from './motion';
+import { StageGl, type Grade, type Rgb } from './stageGl';
 
 interface LayerInfo {
   name: string;
@@ -36,57 +37,83 @@ export interface StageLook {
 }
 
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: number; g: number }
-interface Ring { x: number; y: number; r: number; life: number; color: string }
-interface Bolt { img: number; x: number; y: number; w: number; h: number; life: number; flip: boolean }
+interface Bolt { x: number; y: number; size: number; life: number; flip: boolean }
 interface Star { x: number; y: number; z: number; p: number }
 
 const MANIFEST = 'hd/menu/layers.json';
+/** The intro's lightning (its big strike: the other bolts end in a digit), drawn in the clouds. */
+const BOLT = 'credits/title/strike.webp';
 /**
- * Slower frames than this (ms, averaged over the show's first seconds) turn the light canvases down to LIGHT_SCALE of
- * their resolution (their lights are soft: a half-sized canvas, a quarter of the pixels, looks the same).
+ * Frames slower than this (ms, averaged over the show's first seconds: 25 a second, slower than any display) turn the
+ * stage down to LIGHT_SCALE of its resolution (a quarter of the pixels), for a computer without a graphics card.
  */
-const SLOW_FRAME_MS = 22;
+const SLOW_FRAME_MS = 40;
 const LIGHT_SCALE = 0.5;
 /** Seconds of frames measured before deciding (the first ones load pictures). */
 const MEASURE_FROM = 2, MEASURE_TO = 12;
-const COLORS = ['#ffffff', '#ffe7b0', '#9fe9ff', '#ff9ad8', '#ffd84a'];
-/** The intro's lightning (its big strike: the other bolts end in a digit), drawn in the clouds. */
-const BOLTS = ['credits/title/strike.webp'];
+/** The sparks' colors (around their white middles). */
+const COLORS: Rgb[] = [[255, 255, 255], [255, 231, 176], [159, 233, 255], [255, 154, 216], [255, 216, 74]];
+const STAR: Rgb = [226, 235, 255], WARM_STAR: Rgb = [255, 233, 192];
+const SEARCHLIGHT: Rgb = [150, 190, 255], SPOTLIGHT: Rgb = [255, 244, 220], SPOT_POOL: Rgb = [255, 236, 200];
 /** Where the spotlight hangs (off the screen, top left) and the statue's chest (native). */
 const SPOT_SOURCE: [number, number] = [-150, -90];
 const STATUE: [number, number] = [108, 96];
 
-function glow(color: string): HTMLCanvasElement {
+/** A spark's picture, for the canvas in front. */
+function glow(color: Rgb): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(0.2, color);
+  grad.addColorStop(0.2, `rgb(${color.join(',')})`);
   grad.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   return c;
 }
 
+/** Moves sparks on; those still glowing. */
+function fly(list: Spark[], dt: number): Spark[] {
+  for (const p of list) {
+    p.vy += p.g * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+  }
+  return list.filter((p) => p.life > 0);
+}
+
+/** A spark's size and strength as it burns down. */
+function burning(p: Spark): [number, number] {
+  const f = p.life / p.max;
+  return [p.size * (0.5 + f * 0.5), Math.min(1, f * 1.6)];
+}
+
+/** The layers' colors at night and at dawn. */
+function grade(name: string, dawn: number): Grade {
+  if (name === 'sky') return [['sepia', dawn * 0.55], ['saturate', 1 + dawn * 1.6], ['hue-rotate', -dawn * 42], ['brightness', lerp(0.92, 1.28, dawn)]];
+  if (name === 'crowd_back' || name === 'crowd_front') return [['brightness', lerp(1, 0.75, dawn)]];
+  if (name === 'robot' || name === 'robot_lit') return [['brightness', lerp(1, 0.9, dawn)], ['sepia', dawn * 0.18]];
+  return [['brightness', lerp(1, 0.86, dawn)], ['sepia', dawn * 0.28], ['saturate', lerp(1, 1.25, dawn)]];
+}
+
 export class Stage {
-  readonly el: HTMLDivElement;
-  private world: HTMLDivElement;
-  private layers: { info: LayerInfo; img: HTMLImageElement; filter: string }[] = [];
-  private horizon: HTMLDivElement;
-  private back: HTMLCanvasElement;
-  private mid: HTMLCanvasElement;
-  /** The light in front of everything (the titles, and the game in the fights: sparks, rings), placed by the view. */
-  readonly front: HTMLCanvasElement;
-  private bctx: CanvasRenderingContext2D;
-  private mctx: CanvasRenderingContext2D;
-  private fctx: CanvasRenderingContext2D;
-  private sprites = COLORS.map(glow);
-  private bolts: HTMLImageElement[];
+  /** The city's canvas. */
+  readonly el = document.createElement('canvas');
+  /** The sparks in front of everything (the titles), placed by the view. */
+  readonly front = document.createElement('canvas');
+  private readonly gl: StageGl | null;
+  private readonly fctx: CanvasRenderingContext2D;
+  private readonly glows = COLORS.map(glow);
+  private layers: LayerInfo[] = [];
   private sparks: Spark[] = [];
-  private rings: Ring[] = [];
-  private skyBolts: Bolt[] = [];
-  private stars: Star[] = [];
+  private embers: Spark[] = [];
+  private emberCount = 0;
+  private bolts: Bolt[] = [];
+  /** The lightning's width by its height (native pixels). */
+  private boltAspect = 1;
+  private readonly stars: Star[] = [];
   private w = 1;
   private h = 1;
   /** Canvas pixels per CSS pixel; CSS pixels per native pixel, across and down. */
@@ -95,80 +122,56 @@ export class Stage {
   private uy = 1;
   private look: StageLook = { lift: 0, pan: 0, zoom: 1, dawn: 0, lit: 0, veil: 0, shake: 0, searchlights: 0, stars: 0 };
   private time = 0;
-  private embers: Spark[] = [];
-  private emberCount = 0;
-  /**
-   * The light canvases at a lower resolution: the frames came too slowly (a browser that draws canvases and lays the
-   * pictures over each other on the processor, as Linux's can: the show stuttered, and its song with it).
-   */
+  /** The stage at a lower resolution: its frames came too slowly. */
   private light = false;
   /** Frame time (ms, averaged) and how long the show has been measured (s). */
   private frameMs = 0;
   private measured = 0;
   private lastFrame = 0;
-  /** Whether each light canvas (back, mid, front) holds anything (an empty one is not cleared and drawn again). */
-  private drawn = [true, true, true];
-  ready = false;
+  /** Whether the canvas in front holds anything (an empty one is hidden, not drawn again). */
+  private frontDrawn = true;
+  private disposed = false;
 
   constructor(private calm: boolean) {
-    this.el = document.createElement('div');
     this.el.className = 'omfs';
-    this.world = document.createElement('div');
-    this.world.className = 'omfs-world';
-    this.back = document.createElement('canvas');
-    this.back.className = 'omfs-back';
-    this.mid = document.createElement('canvas');
-    this.mid.className = 'omfs-mid';
-    this.front = document.createElement('canvas');
     this.front.className = 'omfs-front';
-    this.horizon = document.createElement('div');
-    this.horizon.className = 'omfs-horizon';
-    this.el.append(this.world);
-    this.bctx = this.back.getContext('2d')!;
-    this.mctx = this.mid.getContext('2d')!;
+    this.gl = StageGl.create(this.el);
     this.fctx = this.front.getContext('2d')!;
-    this.bolts = BOLTS.map((src) => {
-      const img = new Image();
-      img.src = src;
-      return img;
-    });
     for (let i = 0; i < 260; i++) this.stars.push({ x: Math.random() * 608 - 144, y: Math.random() * 120 - 6, z: Math.random(), p: Math.random() * 6.28 });
-    void this.load();
+    if (this.gl) void this.load(this.gl);
     this.resize();
   }
 
-  private async load(): Promise<void> {
-    try {
-      const m = (await (await fetch(MANIFEST)).json()) as { layers: LayerInfo[] };
-      for (const info of m.layers) {
-        const img = new Image();
-        img.className = `omfs-layer omfs-${info.name}`;
-        img.alt = '';
-        img.draggable = false;
-        img.src = `hd/menu/${info.file}`;
-        this.layers.push({ info, img, filter: '' });
-        this.world.appendChild(img);
-        // (the light behind the city goes over the sky: between it and the city)
-        if (info.name === 'sky') this.world.append(this.back, this.horizon);
-      }
-      this.world.append(this.mid);
-      this.ready = true;
-      this.resize();
-    } catch {
-      // (no painted city: the stage stays a night sky with its lights)
-      this.world.append(this.back, this.mid);
-      this.ready = true;
+  /** The pictures (without the city's, the stage is a night sky with its lights). */
+  private async load(gl: StageGl): Promise<void> {
+    const picture = async (name: string, url: string): Promise<[number, number]> => {
+      const bitmap = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: 'premultiply' });
+      const size: [number, number] = [bitmap.width, bitmap.height];
+      if (!this.disposed) gl.load(name, bitmap);
+      bitmap.close();
+      return size;
+    };
+    const bolt = async () => {
+      const [w, h] = await picture('bolt', BOLT);
+      this.boltAspect = (w / 5) / (h / 6);
+    };
+    const city = async () => {
+      const { layers } = (await (await fetch(MANIFEST)).json()) as { layers: LayerInfo[] };
+      await Promise.all(layers.map((l) => picture(l.name, `hd/menu/${l.file}`)));
+      this.layers = layers;
+    };
+    for (const failed of (await Promise.allSettled([city(), bolt()])).filter((r) => r.status === 'rejected')) {
+      console.warn('The credits go on without a picture:', failed.reason);
     }
   }
 
   resize(): void {
     const W = window.innerWidth, H = window.innerHeight;
     this.k = Math.min(window.devicePixelRatio || 1, 1.5, 2560 / Math.max(1, W)) * (this.light ? LIGHT_SCALE : 1);
-    this.drawn = [true, true, true];
-    for (const c of [this.back, this.mid, this.front]) {
-      c.width = Math.max(1, Math.round(W * this.k));
-      c.height = Math.max(1, Math.round(H * this.k));
-    }
+    this.gl?.resize(W, H, this.k);
+    this.front.width = Math.max(1, Math.round(W * this.k));
+    this.front.height = Math.max(1, Math.round(H * this.k));
+    this.frontDrawn = true;
     this.w = W;
     this.h = H;
     // (the picture fills the screen: 200 native rows down, a little more for the camera's shake)
@@ -178,17 +181,17 @@ export class Stage {
       this.ux = (W / 320) * 1.04;
       this.uy = this.ux * 1.2;
     }
-    for (const { info, img } of this.layers) {
-      img.style.width = `${info.rect[2] * this.ux}px`;
-      img.style.height = `${info.rect[3] * this.uy}px`;
-    }
+  }
+
+  /** How much larger a layer at `depth` shows with the camera as it is. */
+  private zoomAt(depth: number): number {
+    return 1 + (this.look.zoom - 1) * (0.35 + 0.65 * depth);
   }
 
   /** A native point of a layer at `depth` on the screen (CSS pixels), with the camera as it is. */
   toScreen(x: number, y: number, depth = 1): [number, number] {
-    const L = this.look;
-    const z = 1 + (L.zoom - 1) * (0.35 + 0.65 * depth);
-    const cx = 160 + L.pan * depth, cy = 100 - L.lift * depth;
+    const z = this.zoomAt(depth);
+    const cx = 160 + this.look.pan * depth, cy = 100 - this.look.lift * depth;
     return [this.w / 2 + (x - cx) * this.ux * z, this.h / 2 + (y - cy) * this.uy * z];
   }
 
@@ -203,72 +206,33 @@ export class Stage {
     }
   }
 
-  /** A shockwave ring from a point (CSS pixels). */
-  shock(x: number, y: number, color = 'rgba(150,225,255,.95)'): void {
-    if (!this.calm) this.rings.push({ x, y, r: 0, life: 1, color });
-  }
-
   /** Lightning in the clouds: the intro's strike at a native point of the sky (its tip), `size` its height. */
   lightning(x: number, y: number, size = 120): void {
-    const i = 0;
-    const b = this.bolts[i];
-    const aspect = b.naturalWidth && b.naturalHeight ? (b.naturalWidth / 5) / (b.naturalHeight / 6) : 1;
-    this.skyBolts.push({ img: i, x, y, w: size * aspect, h: size, life: 1, flip: Math.random() < 0.5 });
+    this.bolts.push({ x, y, size, life: 1, flip: Math.random() < 0.5 });
   }
 
-  update(look: StageLook, t: number, dt: number, level: number): void {
-    this.look = look;
+  /** The stage at song time t, `dt` after the last (null: the fights cover it). */
+  update(look: StageLook | null, t: number, dt: number, level: number): void {
     this.time = t;
-    const jx = (Math.sin(t * 91) + Math.sin(t * 57)) * 0.5 * look.shake, jy = (Math.sin(t * 73) + Math.cos(t * 49)) * 0.5 * look.shake;
-    // The layers, each at its depth.
-    for (const layer of this.layers) {
-      const { info, img } = layer;
-      const d = info.depth;
-      const [x, y] = this.toScreen(info.rect[0] + jx * d, info.rect[1] + jy * d, d);
-      const z = 1 + (look.zoom - 1) * (0.35 + 0.65 * d);
-      img.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${z.toFixed(4)})`;
-      if (info.litOf) img.style.opacity = look.lit.toFixed(3);
-      const filter = this.grade(info.name, look);
-      if (filter !== layer.filter) img.style.filter = layer.filter = filter;
+    if (look) {
+      this.look = look;
+      this.measure();
+      this.drawCity(dt, level);
+    } else {
+      this.embers = [];
+      this.bolts = [];
+      this.lastFrame = 0;
     }
-    // The dawn's glow on the horizon (just behind the city's skyline).
-    const [, hy] = this.toScreen(0, 118, 0.12);
-    this.horizon.style.transform = `translateY(${(hy - this.h).toFixed(1)}px)`;
-    this.horizon.style.opacity = clamp01(look.dawn * 1.2).toFixed(3);
-    this.el.style.setProperty('--veil', look.veil.toFixed(3));
-    this.measure();
-    const L = look;
-    this.drawLayer(0, (L.stars > 0.01) || (L.searchlights > 0.01 && !this.calm) || this.skyBolts.length > 0, () => this.drawBack(dt));
-    this.drawLayer(1, L.lit > 0.01 || this.embers.length > 0 || (!this.calm && L.veil < 0.9), () => this.drawMid(dt, level));
-    this.drawLayer(2, this.sparks.length > 0 || this.rings.length > 0, () => this.drawFront(dt));
+    this.drawFront(dt);
   }
 
-  /**
-   * Draws a light canvas when it has anything to show; an empty one is cleared once and hidden (not drawn again, and
-   * not laid over the others).
-   */
-  private drawLayer(i: number, busy: boolean, draw: () => void): void {
-    const canvas = [this.back, this.mid, this.front][i];
-    if (busy) {
-      if (!this.drawn[i]) canvas.style.visibility = '';
-      draw();
-      this.drawn[i] = true;
-    } else if (this.drawn[i]) {
-      const c = [this.bctx, this.mctx, this.fctx][i];
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, canvas.width, canvas.height);
-      canvas.style.visibility = 'hidden';
-      this.drawn[i] = false;
-    }
-  }
-
-  /** Times the frames over the show's first seconds; too slow, and the light canvases go down in resolution. */
+  /** Times the frames over the show's first seconds; too slow, and the stage goes down in resolution. */
   private measure(): void {
     const now = performance.now();
     const ms = this.lastFrame ? now - this.lastFrame : 0;
     this.lastFrame = now;
     // (a pause, a hidden window: not frames)
-    if (this.light || ms <= 0 || ms > 250 || !this.ready) return;
+    if (this.light || ms <= 0 || ms > 250) return;
     this.measured += ms / 1000;
     if (this.measured < MEASURE_FROM) return;
     this.frameMs = this.frameMs ? this.frameMs * 0.95 + ms * 0.05 : ms;
@@ -282,125 +246,71 @@ export class Stage {
     }
   }
 
-  /** The layers' colors at night and at dawn. */
-  private grade(name: string, L: StageLook): string {
-    const d = Math.round(L.dawn * 40) / 40;
-    if (name === 'sky') {
-      return `sepia(${(d * 0.55).toFixed(3)}) saturate(${(1 + d * 1.6).toFixed(3)}) hue-rotate(${(-d * 42).toFixed(1)}deg) ` +
-        `brightness(${lerp(0.92, 1.28, d).toFixed(3)})`;
-    }
-    if (name === 'crowd_back' || name === 'crowd_front') return `brightness(${lerp(1, 0.75, d).toFixed(3)})`;
-    if (name === 'robot' || name === 'robot_lit') return `brightness(${lerp(1, 0.9, d).toFixed(3)}) sepia(${(d * 0.18).toFixed(3)})`;
-    return `brightness(${lerp(1, 0.86, d).toFixed(3)}) sepia(${(d * 0.28).toFixed(3)}) saturate(${lerp(1, 1.25, d).toFixed(3)})`;
+  private drawCity(dt: number, level: number): void {
+    const { gl, look: L, time: t } = this;
+    if (!gl) return;
+    const jx = (Math.sin(t * 91) + Math.sin(t * 57)) * 0.5 * L.shake, jy = (Math.sin(t * 73) + Math.cos(t * 49)) * 0.5 * L.shake;
+    const draw = (l: LayerInfo) => {
+      const [x, y, w, h] = l.rect, z = this.zoomAt(l.depth);
+      gl.picture(l.name, ...this.toScreen(x + jx * l.depth, y + jy * l.depth, l.depth), w * this.ux * z, h * this.uy * z, l.litOf ? L.lit : 1, grade(l.name, L.dawn));
+    };
+    gl.begin();
+    // (the light behind the city goes over the sky: between it and the city; the dawn's glow stands on the city's skyline)
+    for (const l of this.layers) if (l.name === 'sky') draw(l);
+    this.lightsBehind(gl, dt);
+    gl.dawn(this.toScreen(0, 118, 0.12)[1], clamp01(L.dawn * 1.2));
+    for (const l of this.layers) if (l.name !== 'sky') draw(l);
+    this.lightsOver(gl, dt, level);
+    gl.finish(L.veil);
   }
 
-  private drawBack(dt: number): void {
-    const { bctx: c, k, look: L } = this;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, this.back.width, this.back.height);
-    c.setTransform(k, 0, 0, k, 0, 0);
-    c.globalCompositeOperation = 'lighter';
+  private lightsBehind(gl: StageGl, dt: number): void {
+    const { look: L, time: t } = this;
     // Stars (at the sky's depth).
     if (L.stars > 0.01) {
       for (const s of this.stars) {
         const [x, y] = this.toScreen(s.x, s.y, 0.06);
         if (y < -4 || y > this.h) continue;
-        const a = L.stars * (0.25 + 0.75 * s.z) * (0.55 + 0.45 * Math.sin(this.time * (1.3 + s.z * 2.7) + s.p));
-        const r = 0.5 + s.z * 1.3;
-        c.globalAlpha = clamp01(a);
-        c.fillStyle = s.z > 0.85 ? '#ffe9c0' : '#e2ebff';
-        c.fillRect(x - r, y - r, r * 2, r * 2);
+        gl.star(x, y, 1 + s.z * 2.6, s.z > 0.85 ? WARM_STAR : STAR, L.stars * (0.25 + 0.75 * s.z) * (0.55 + 0.45 * Math.sin(t * (1.3 + s.z * 2.7) + s.p)));
       }
     }
     // Searchlights behind the city, sweeping.
     if (L.searchlights > 0.01 && !this.calm) {
       for (let i = 0; i < 3; i++) {
-        const [bx, by] = this.toScreen(20 + i * 130, 112, 0.14);
-        const a = -Math.PI / 2 + Math.sin(this.time * (0.21 + i * 0.07) + i * 2.1) * 0.55;
-        const len = this.h * 1.3;
-        const spread = 0.05;
-        const x1 = bx + Math.cos(a - spread) * len, y1 = by + Math.sin(a - spread) * len;
-        const x2 = bx + Math.cos(a + spread) * len, y2 = by + Math.sin(a + spread) * len;
-        const grad = c.createLinearGradient(bx, by, bx + Math.cos(a) * len, by + Math.sin(a) * len);
-        grad.addColorStop(0, `rgba(150,190,255,${(0.2 * L.searchlights).toFixed(3)})`);
-        grad.addColorStop(1, 'rgba(150,190,255,0)');
-        c.globalAlpha = 1;
-        c.fillStyle = grad;
-        c.beginPath();
-        c.moveTo(bx, by);
-        c.lineTo(x1, y1);
-        c.lineTo(x2, y2);
-        c.closePath();
-        c.fill();
+        const a = -Math.PI / 2 + Math.sin(t * (0.21 + i * 0.07) + i * 2.1) * 0.55;
+        const power = 0.2 * L.searchlights;
+        gl.beam(...this.toScreen(20 + i * 130, 112, 0.14), a, this.h * 1.3, 0.05, SEARCHLIGHT, [[0, power], [0.5, power / 2], [1, 0]]);
       }
     }
-    // Lightning in the clouds: the bolt, the cloud lit around it.
-    for (const b of this.skyBolts) {
-      b.life -= dt * 3.2;
-      if (b.life <= 0) continue;
-      const img = this.bolts[b.img];
+    // Lightning in the clouds: the cloud lit around the bolt, the bolt.
+    for (const b of this.bolts) b.life -= dt * 3.2;
+    this.bolts = this.bolts.filter((b) => b.life > 0);
+    for (const b of this.bolts) {
       const [x, y] = this.toScreen(b.x, b.y, 0.05);
-      const w = b.w * this.ux, h = b.h * this.uy;
+      const w = b.size * this.boltAspect * this.ux, h = b.size * this.uy;
       const f = b.life * (0.6 + 0.4 * Math.sin(b.life * 40));
-      const r = h * 1.8;
-      const grad = c.createRadialGradient(x, y - h * 0.5, 0, x, y - h * 0.5, r);
-      grad.addColorStop(0, `rgba(185,215,255,${(0.5 * f).toFixed(3)})`);
-      grad.addColorStop(0.35, `rgba(120,160,255,${(0.18 * f).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(120,160,255,0)');
-      c.globalAlpha = 1;
-      c.fillStyle = grad;
-      c.fillRect(x - r, y - h * 0.5 - r, r * 2, r * 2);
-      if (img.complete && img.naturalWidth) {
-        c.globalAlpha = clamp01(f * 1.3);
-        c.save();
-        c.translate(x, y - h);
-        if (b.flip) c.scale(-1, 1);
-        c.drawImage(img, -w / 2, 0, w, h);
-        c.restore();
-      }
+      gl.pool(x, y - h * 0.5, h * 1.8, [[185, 215, 255], 0.5 * f], [[120, 160, 255], 0.18 * f], 0.35);
+      gl.picture('bolt', b.flip ? x + w / 2 : x - w / 2, y - h, b.flip ? -w : w, h, f * 1.3);
     }
-    this.skyBolts = this.skyBolts.filter((b) => b.life > 0);
-    c.globalAlpha = 1;
-    c.globalCompositeOperation = 'source-over';
   }
 
-  private drawMid(dt: number, level: number): void {
-    const { mctx: c, k, look: L } = this;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, this.mid.width, this.mid.height);
-    c.setTransform(k, 0, 0, k, 0, 0);
-    c.globalCompositeOperation = 'lighter';
+  private lightsOver(gl: StageGl, dt: number, level: number): void {
+    const { look: L, time: t } = this;
     // The spotlight on the statue: a cone of light from the top left, dust hanging in it.
     if (L.lit > 0.01) {
-      const [sx, sy] = this.toScreen(SPOT_SOURCE[0], SPOT_SOURCE[1], 0.5);
-      const [tx, ty] = this.toScreen(STATUE[0], STATUE[1], 0.5);
+      const [sx, sy] = this.toScreen(...SPOT_SOURCE, 0.5);
+      const [tx, ty] = this.toScreen(...STATUE, 0.5);
       const a = Math.atan2(ty - sy, tx - sx), len = Math.hypot(tx - sx, ty - sy) * 1.35;
       const spread = 0.11;
-      const grad = c.createLinearGradient(sx, sy, sx + Math.cos(a) * len, sy + Math.sin(a) * len);
-      grad.addColorStop(0, `rgba(255,244,220,${(0.03 * L.lit).toFixed(3)})`);
-      grad.addColorStop(0.7, `rgba(255,244,220,${(0.16 * L.lit).toFixed(3)})`);
-      grad.addColorStop(1, 'rgba(255,244,220,0)');
-      c.fillStyle = grad;
-      c.beginPath();
-      c.moveTo(sx, sy);
-      c.lineTo(sx + Math.cos(a - spread) * len, sy + Math.sin(a - spread) * len);
-      c.lineTo(sx + Math.cos(a + spread) * len, sy + Math.sin(a + spread) * len);
-      c.closePath();
-      c.fill();
-      const pool = c.createRadialGradient(tx, ty, 0, tx, ty, this.uy * 70);
-      pool.addColorStop(0, `rgba(255,236,200,${(0.22 * L.lit).toFixed(3)})`);
-      pool.addColorStop(1, 'rgba(255,236,200,0)');
-      c.fillStyle = pool;
-      c.fillRect(tx - this.uy * 70, ty - this.uy * 70, this.uy * 140, this.uy * 140);
+      gl.beam(sx, sy, a, len, spread, SPOTLIGHT, [[0, 0.03 * L.lit], [0.7, 0.16 * L.lit], [1, 0]]);
+      gl.pool(tx, ty, this.uy * 70, [SPOT_POOL, 0.22 * L.lit], [SPOT_POOL, 0.11 * L.lit], 0.5);
       if (!this.calm) {
         for (let i = 0; i < 40; i++) {
-          const u = ((i * 0.618 + this.time * 0.013 * (1 + (i % 5))) % 1), v = ((i * 0.37) % 1) * 2 - 1;
-          const px = sx + Math.cos(a) * len * (0.35 + u * 0.6) + Math.cos(a + Math.PI / 2) * v * len * spread * (0.35 + u * 0.6);
-          const py = sy + Math.sin(a) * len * (0.35 + u * 0.6) + Math.sin(a + Math.PI / 2) * v * len * spread * (0.35 + u * 0.6);
-          c.globalAlpha = 0.35 * L.lit * (0.5 + 0.5 * Math.sin(this.time * 2 + i));
-          c.drawImage(this.sprites[1], px - 3, py - 3, 6, 6);
+          const u = ((i * 0.618 + t * 0.013 * (1 + (i % 5))) % 1), v = ((i * 0.37) % 1) * 2 - 1;
+          const along = len * (0.35 + u * 0.6), aside = v * along * spread;
+          gl.spark(sx + Math.cos(a) * along - Math.sin(a) * aside, sy + Math.sin(a) * along + Math.cos(a) * aside, 6, COLORS[1],
+            0.35 * L.lit * (0.5 + 0.5 * Math.sin(t * 2 + i)));
         }
-        c.globalAlpha = 1;
       }
     }
     // Embers rising from the crowd with the music.
@@ -413,54 +323,34 @@ export class Stage {
           vy: -(20 + Math.random() * 70), life: max, max, size: 4 + Math.random() * 9, color: 1 + Math.floor(Math.random() * 4), g: -6 });
       }
     }
-    this.embers = this.particles(c, this.embers, dt);
-    c.globalAlpha = 1;
-    c.globalCompositeOperation = 'source-over';
-  }
-
-  private particles(c: CanvasRenderingContext2D, list: Spark[], dt: number): Spark[] {
-    for (const p of list) {
-      p.vy += p.g * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.life -= dt;
-      const f = Math.max(0, p.life / p.max);
-      c.globalAlpha = Math.min(1, f * 1.6);
-      const s = p.size * (0.5 + f * 0.5);
-      c.drawImage(this.sprites[p.color], p.x - s / 2, p.y - s / 2, s, s);
+    this.embers = fly(this.embers, dt);
+    for (const p of this.embers) {
+      const [size, a] = burning(p);
+      gl.spark(p.x, p.y, size, COLORS[p.color], a);
     }
-    return list.filter((p) => p.life > 0);
   }
 
+  /** The sparks in front: an empty canvas is cleared once and hidden (not drawn again, and not laid over the others). */
   private drawFront(dt: number): void {
-    const { fctx: c, k } = this;
+    this.sparks = fly(this.sparks, dt);
+    const busy = this.sparks.length > 0;
+    if (!busy && !this.frontDrawn) return;
+    const c = this.fctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.front.width, this.front.height);
-    c.setTransform(k, 0, 0, k, 0, 0);
+    c.setTransform(this.k, 0, 0, this.k, 0, 0);
     c.globalCompositeOperation = 'lighter';
     for (const p of this.sparks) {
-      p.vy += p.g * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.life -= dt;
-      const f = Math.max(0, p.life / p.max);
-      c.globalAlpha = Math.min(1, f * 1.6);
-      const s = p.size * (0.5 + f * 0.5);
-      c.drawImage(this.sprites[p.color], p.x - s / 2, p.y - s / 2, s, s);
+      const [s, a] = burning(p);
+      c.globalAlpha = a;
+      c.drawImage(this.glows[p.color], p.x - s / 2, p.y - s / 2, s, s);
     }
-    this.sparks = this.sparks.filter((p) => p.life > 0);
-    for (const r of this.rings) {
-      r.r += dt * 1100;
-      r.life -= dt * 1.5;
-      c.globalAlpha = Math.max(0, r.life);
-      c.strokeStyle = r.color;
-      c.lineWidth = 4 * Math.max(0.15, r.life);
-      c.beginPath();
-      c.arc(r.x, r.y, r.r, 0, Math.PI * 2);
-      c.stroke();
-    }
-    this.rings = this.rings.filter((r) => r.life > 0);
-    c.globalAlpha = 1;
-    c.globalCompositeOperation = 'source-over';
+    this.front.style.visibility = busy ? '' : 'hidden';
+    this.frontDrawn = busy;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.gl?.dispose();
   }
 }

@@ -1,10 +1,11 @@
 // Reports #27, #33, #34 and #35: Kreissack's warning on the VS screen fits the screen under a title no robot covers;
 // the holding bay hums and its welder crackles, jets roar over the desert; the screens other than fights show their
 // widescreen pictures where they have them, drawn through the palette entries that keep the artwork's colors; the
-// newsroom's photos have pictures in the remastered look.
+// newsroom's photos have pictures in the remastered look. And #39: no portrait covers the pilots' words on the VS screen.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { audio } from '../audio/audio';
-import { HarId, HarState, PilotId, SceneId } from '../game/constants';
+import { HarId, HarState, OBJECT_FACE_LEFT, PilotId, SceneId } from '../game/constants';
+import { setTextAudit } from '../game/gui/text';
 import { arenaScreengrabWinner, harScreencapsCompress, SCREENCAP_POSE } from '../game/harScreencap';
 import { harData } from '../game/objects/har';
 import { setPlayerPilot } from '../game/quickFight';
@@ -13,7 +14,8 @@ import { settings } from '../game/settings';
 import { drawList, WIDE_ART, WIDE_MIRROR } from '../video/draw';
 import { sideEntries } from '../video/hd/extend';
 import { stillRequests } from '../video/hd/stills';
-import { createGame, hasGameData, HeadlessRunner } from './harness';
+import { LANGUAGES } from '../i18n/languages';
+import { createGame, hasGameData, HeadlessRunner, useLanguageFiles } from './harness';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -34,7 +36,7 @@ describe.skipIf(!hasGameData)("Kreissack's warning (difficulty too low for him)"
 
   it('ends on the screen', () => {
     const { vs, cmds } = kreissack();
-    expect((vs as unknown as { easyKreissack: boolean }).easyKreissack).toBe(true);
+    expect(vs.tooPatheticDialog.isVisible()).toBe(true);
     const words = cmds.filter((c) => c.surf.source?.kind === 'font' && c.y >= 100);
     expect(words.length).toBeGreaterThan(20);
     expect(Math.max(...words.map((c) => c.y + c.h))).toBeLessThanOrEqual(200);
@@ -47,6 +49,74 @@ describe.skipIf(!hasGameData)("Kreissack's warning (difficulty too low for him)"
     const robot = cmds.findLastIndex((c) => c.surf.source?.key?.startsWith('VS.BK/5/'));
     expect(robot).toBeGreaterThanOrEqual(0);
     expect(title).toBeGreaterThan(robot);
+  });
+});
+
+describe.skipIf(!hasGameData)("the pilots' words on the VS screen", () => {
+  const difficulty0 = settings().gameplay.difficulty;
+  afterEach(() => {
+    useLanguageFiles('en');
+    setTextAudit(null);
+    settings().gameplay.difficulty = difficulty0;
+  });
+
+  // (the widest portraits: Major Kreissack's, whose shoulders covered the ends of his own lines, and Raven's)
+  const OPPONENTS: [number, number, number][] = [
+    [PilotId.KREISSACK, HarId.NOVA, 3], [PilotId.KREISSACK, HarId.NOVA, 1], [PilotId.RAVEN, HarId.SHADOW, 3],
+  ];
+
+  it.each(LANGUAGES.map((l) => l.code))('stay clear of the portraits, all of them shown (%s)', (code) => {
+    createGame(SceneId.MENU);
+    useLanguageFiles(code);
+    const cut: string[] = [];
+    setTextAudit((h) => {
+      if (h.kind === 'clipped') cut.push(h.text);
+    });
+    for (const [b, har, difficulty] of OPPONENTS) {
+      for (let a = 0; a < 10; a++) {
+        const gs = createGame(SceneId.MELEE);
+        gs.setupAi(1);
+        setPlayerPilot(gs, 0, a, HarId.JAGUAR);
+        setPlayerPilot(gs, 1, b, har);
+        settings().gameplay.difficulty = difficulty;
+        gs.swapScene(SceneId.VS);
+        new HeadlessRunner(gs).advance(60);
+        const vs = gs.sc as VsScene;
+        // The screen's pixels the two portraits cover (VS.BK animation 4).
+        const covered = new Set<number>();
+        for (const { obj } of gs.objects) {
+          if (obj.curAnimation?.id !== 4) continue;
+          const at = obj.renderBounds()!;
+          const { surf } = at;
+          for (let y = 0; y < surf.h; y++) {
+            for (let x = 0; x < surf.w; x++) {
+              const i = obj.direction === OBJECT_FACE_LEFT ? surf.w - 1 - x : x;
+              if (surf.data[y * surf.w + i] !== surf.transparent) covered.add((Math.trunc(at.y) + y) * 320 + Math.trunc(at.x) + x);
+            }
+          }
+        }
+        expect(covered.size).toBeGreaterThan(2000);
+        const hidden = vs.insults.flatMap((text, i) => {
+          const [x0, y0] = vs.insultPos[i];
+          return (text?.glyphs() ?? []).filter((g) => {
+            expect(y0 + g.y + g.h).toBeLessThanOrEqual(200);
+            for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (covered.has((y0 + g.y + y) * 320 + x0 + g.x + x)) return true;
+            return false;
+          });
+        });
+        expect(hidden.length, `pilot ${a} against pilot ${b}, difficulty ${difficulty}`).toBe(0);
+      }
+    }
+    expect(cut).toEqual([]);
+  });
+
+  it('keep their places where nothing covers them', () => {
+    const gs = createGame(SceneId.MELEE);
+    gs.setupAi(1);
+    setPlayerPilot(gs, 0, PilotId.CRYSTAL, HarId.JAGUAR);
+    setPlayerPilot(gs, 1, PilotId.STEFFAN, HarId.SHADOW);
+    gs.swapScene(SceneId.VS);
+    expect((gs.sc as VsScene).insultPos).toEqual([[77, 150], [110, 170]]);
   });
 });
 

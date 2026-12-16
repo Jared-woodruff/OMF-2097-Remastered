@@ -449,6 +449,10 @@ function harMove(obj: GameObject): void {
       h.jumpDelay = 3;
       ev(h, obj.gs, HarEventType.LAND);
       harFloorLandingEffects(obj, true);
+    } else if (h.state === HarState.RECOIL && h.health <= 0 && obj.curSpriteId < 0) {
+      // Deviation: a finishing move blew the beaten robot to pieces (its script shows nothing from there on), so there is
+      // nothing to land: the bounce below brought it back whole.
+      obj.setVel(0, 0);
     } else if (h.state === HarState.RECOIL) {
       if (obj.velY > 6) {
         harFloorLandingEffects(obj, false, obj.velY * 3);
@@ -462,7 +466,11 @@ function harMove(obj: GameObject): void {
           obj.gs.screenShakeVertical = 15;
         }
       }
-      if (obj.velY >= 0 && obj.playerCurrentTick() > 5 && obj.curSpriteId === 12 && !h.isGrabbed) obj.velY = 1;
+      // (a knockdown, even while not falling: sprite M is the robot flat on the floor. Deviation: not while a finishing
+      // move plays the beaten robot's script, which shows M between its blows. Finished there, as the reference does, the
+      // robot lay whole again, and the script never came to its end: Electra's destruction left it in one piece.)
+      const played = enemyHar.state === HarState.SCRAP || enemyHar.state === HarState.DESTRUCTION;
+      if (obj.velY >= 0 && obj.playerCurrentTick() > 5 && obj.curSpriteId === 12 && !h.isGrabbed && !played) obj.velY = 1;
       if (obj.velY > 0) {
         obj.velY = 0;
         obj.velX = 0;

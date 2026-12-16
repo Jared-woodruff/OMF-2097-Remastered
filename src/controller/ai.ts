@@ -2270,6 +2270,12 @@ function aiControllerPoll(ctrl: AiController, ev: CtrlEvent[]): number {
     }
     // null out selected move to fix the "AI not moving problem"
     a.selectedMove = null;
+    // extension: Flail's finishing moves drive the beaten robot into the wall, and their follow-up there (the robot's own
+    // JN on a CW frame, see harAct) starts with an input. A player's controls send one every tick; without any from the
+    // computer its destruction ended at the wall, the beaten robot in one piece.
+    if (arena.arenaIsOver() === h.playerId && o.frameIsSet(Tag.JN) && o.frameIsSet(Tag.CW)) {
+      ctrl.cmd(ACT_STOP, ev);
+    }
     return 0;
   }
   a.finisherState = 0;

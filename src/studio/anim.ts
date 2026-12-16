@@ -3,7 +3,8 @@
 // and a duration) with their tags. The tokens below keep the source text of everything, including what the engine
 // skips (stray characters: the original files have a couple of hundred), so an unedited string is written back as it
 // was, and an edited one changes only where it was edited.
-import { Tag, TAG_TABLE, tagLookup } from '../script/tags';
+import { rereadTags } from '../script/script';
+import { Tag, TAG_TABLE, tagLookup, tagName } from '../script/tags';
 
 export interface AnimTag {
   /** The tag's name ("s", "x+", "bpd"); '' for text the engine skips. */
@@ -58,6 +59,8 @@ export function parseAnim(src: string): AnimTokens {
   const frames: AnimFrame[] = [];
   let tags: AnimTag[] = [];
   let i = 0;
+  /** Where the frame being read starts, and how many of its tags are text skipped before it. */
+  let start = 0, skipped = 0;
   while (i < src.length) {
     const c = src[i];
     if (isUpper(c)) {
@@ -66,7 +69,8 @@ export function parseAnim(src: string): AnimTokens {
       const end = Math.min(src.length, i + 1 + n + 1);
       frames.push({ tags, sprite: c.charCodeAt(0) - 65, ticks, raw: src.slice(i, end) });
       tags = [];
-      i = end;
+      i = start = end;
+      skipped = 0;
       continue;
     }
     if (isLower(c)) {
@@ -95,13 +99,25 @@ export function parseAnim(src: string): AnimTokens {
         continue;
       }
     }
+    // (the engine reads the frame's tags again here, trying shorter ones)
+    const again = rereadTags(src, start);
+    if (again) {
+      tags.length = skipped;
+      i = start;
+      for (const t of again) {
+        tags.push({ name: tagName(t.key), value: t.hasParam ? t.value : null, raw: src.slice(i, t.end) });
+        i = t.end;
+      }
+      continue;
+    }
     // Text the engine skips, up to and with the next '-': it drops the frame it was reading with the tags so far, so
     // they become skipped text too.
     let j = i;
     while (j < src.length && src[j] !== '-') j++;
     j = Math.min(src.length, j + 1);
     tags = [{ name: '', value: null, raw: tags.map((g) => g.raw).join('') + src.slice(i, j) }];
-    i = j;
+    skipped = 1;
+    i = start = j;
   }
   return { frames, trailing: tags };
 }
