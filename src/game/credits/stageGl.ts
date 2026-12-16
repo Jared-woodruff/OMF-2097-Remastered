@@ -71,7 +71,8 @@ void main() {
   vec4 t = texture(u_tex, v_uv, -0.5);
   if (t.a <= 0.0) { o_color = vec4(0.0); return; }
   vec3 c = t.rgb / t.a;
-  for (int i = 0; i < u_grades; i++) c = clamp(u_grade[i] * c, 0.0, 1.0);
+  // (the color on the left: the matrices come row by row, which GL takes for columns)
+  for (int i = 0; i < u_grades; i++) c = clamp(c * u_grade[i], 0.0, 1.0);
   o_color = vec4(c * t.a, t.a) * u_opacity;
 }`;
 
@@ -292,8 +293,7 @@ export class StageGl {
     const p = this.use(this.pictureProg);
     this.gl.bindTexture(this.gl.TEXTURE_2D, t);
     grade.forEach((g, i) => this.grades.set(gradeMatrix(g), i * 9));
-    // (the matrices are written row by row)
-    if (grade.length) this.gl.uniformMatrix3fv(p.loc('u_grade[0]'), true, this.grades);
+    if (grade.length) this.gl.uniformMatrix3fv(p.loc('u_grade[0]'), false, this.grades);
     p.i('u_grades', grade.length);
     p.f('u_opacity', Math.min(1, opacity));
     this.rect(p, x, y, w, h);
