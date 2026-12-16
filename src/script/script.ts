@@ -23,6 +23,11 @@ export class ScriptFrame {
     this.map.set(t.key, t.value);
   }
 
+  clearTags(): void {
+    this.tags.length = 0;
+    this.map.clear();
+  }
+
   has(tag: Tag): boolean {
     return this.map.has(tag);
   }
@@ -204,11 +209,57 @@ function parseFrame(frame: ScriptFrame, s: Stream): boolean {
   return true;
 }
 
+/**
+ * Reads the tags of the frame at `start` with shorter ones where the longest leaves something unreadable behind:
+ * "beujf2jfE3" (Shredder's scrap) is be, u, jf2, jf, not be, uj and a stray f2. Returns them, each with the end of its
+ * text, up to the frame's sprite letter (right after the last one); null if no reading works.
+ */
+export function rereadTags(str: string, start: number): (ScriptTag & { end: number })[] | null {
+  let frame = start;
+  while (frame < str.length && (isTagLetter(str[frame]) || isValueStart(str[frame]))) frame++;
+  if (frame === str.length || !isFrameId(str[frame])) return null;
+  // From the sprite letter back: at each place, the longest tag that the rest can be read after.
+  const s = new Stream(str);
+  const at = new Map<number, ScriptTag & { end: number }>();
+  for (let pos = frame - 1; pos >= start; pos--) {
+    if (!isTagLetter(str[pos])) continue;
+    for (let len = Math.min(frame - pos, 3); len > 0; len--) {
+      const key = tagLookup(str.substr(pos, len));
+      if (key === undefined) continue;
+      s.pos = pos + len;
+      const hasParam = TAG_TABLE[key][1];
+      if (!hasParam && isValueStart(s.peek())) continue;
+      const value = hasParam ? s.readLong() : 0;
+      if (s.pos !== frame && !at.has(s.pos)) continue;
+      at.set(pos, { key, hasParam, value, end: s.pos });
+      break;
+    }
+  }
+  const tags: (ScriptTag & { end: number })[] = [];
+  for (let pos = start; pos !== frame; pos = tags[tags.length - 1].end) {
+    const tag = at.get(pos);
+    if (!tag) return null;
+    tags.push(tag);
+  }
+  return tags;
+}
+
 function decodeNextFrame(frame: ScriptFrame, s: Stream): boolean {
+  const start = s.pos;
   while (!s.eof()) {
     if (parseFrame(frame, s)) return true;
     if (parseTag(frame, s)) continue;
     if (parseInvalidTag(frame, s)) continue;
+    // Deviation: the reference drops the frame here, and Shredder's scrap showed 11 of its 26 frames.
+    const again = rereadTags(s.s, start);
+    if (again) {
+      frame.clearTags();
+      for (const { key, hasParam, value, end } of again) {
+        frame.addTag({ key, hasParam, value });
+        s.pos = end;
+      }
+      return parseFrame(frame, s);
+    }
     // Skip to the next frame separator.
     while (!s.eof() && s.peek() !== '-') s.skip(1);
     s.skip(1);

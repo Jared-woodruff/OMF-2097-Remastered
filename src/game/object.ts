@@ -727,6 +727,9 @@ export class GameObject {
       if (enemy.curAnimation!.id !== ANIM_DAMAGE) {
         enemy.setAnimation(eh.afData.moves[ANIM_DAMAGE]!.ani);
         eh.state = HarState.RECOIL;
+        // Deviation: a beaten robot lying on the floor kept the speed it fell with, and landed again (a bounce in place of
+        // its script) at a finishing move's first blow.
+        if (eh.health <= 0 && !enemy.isAirborne()) enemy.velY = 0;
       }
       const move = h.afData.moves[this.curAnimation!.id]!;
       enemy.setCustomString(move.footerString);

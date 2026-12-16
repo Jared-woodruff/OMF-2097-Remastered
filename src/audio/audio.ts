@@ -4,6 +4,7 @@ import workletUrl from './worklet.ts?worker&url';
 import { pitchedSampleRate, SOUND_CHANNEL_COUNT, soundSampleRate, type SoundOpts } from './soundOpts';
 import type { SoundEntry } from '../formats/misc';
 import { CustomMusicPlayer, myMusicFor, type MyMusicMode } from './customMusic';
+import { onSample, SongElement, SongPieces, type SongPlayer } from './songPlayer';
 import { parsePSM, type TrackerModule } from './psm';
 import { isDesktop } from '../platform/desktop';
 
@@ -136,6 +137,8 @@ export class AudioSystem {
   private trackGain: GainNode | null = null;
   /** The mixer's output (music and sounds) and the player's own music, lowered while the newsreader speaks. */
   private mix: GainNode | null = null;
+  /** Song files are played in pieces, where the web view's media player is no use for it (songPlayer.ts). */
+  songInPieces = isDesktop && !/Windows/.test(navigator.userAgent);
   /** The newsreader's report being read (see playSequence). */
   private sequence: { gain: GainNode; sources: AudioBufferSourceNode[]; timer: ReturnType<typeof setTimeout> } | null = null;
 
@@ -507,30 +510,8 @@ export class AudioSystem {
   playTrack(url: string, onError: () => void, fadeIn = 1.6): Track | null {
     const ctx = this.ctx;
     if (!ctx || !this.out) return null;
-    const el = new Audio();
-    el.preload = 'auto';
-    el.addEventListener('error', () => onError(), { once: true });
     let stopped = false;
-    // (the desktop app on macOS and Linux serves its files whole, without the byte ranges WebKit's media player needs
-    // to play and seek: the song is read first and played from memory)
-    let memory: string | null = null;
-    if (isDesktop && !/^(blob|data):/.test(url) && !/Windows/.test(navigator.userAgent)) {
-      void fetch(url)
-        .then((r) => {
-          if (!r.ok) throw new Error(`${url}: ${r.status}`);
-          return r.blob();
-        })
-        .then((blob) => {
-          if (stopped) return;
-          memory = URL.createObjectURL(blob);
-          el.src = memory;
-          void el.play().catch(() => undefined);
-        })
-        .catch(() => onError());
-    } else {
-      el.src = url;
-    }
-    const src = ctx.createMediaElementSource(el);
+    const song: SongPlayer = this.songInPieces ? new SongPieces(ctx, url, onError) : new SongElement(ctx, url, onError);
     // (the song's own level, for a cut to another file: see cutTo)
     const elGain = ctx.createGain();
     const analyser = ctx.createAnalyser();
@@ -539,57 +520,45 @@ export class AudioSystem {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(this.musicVolume, ctx.currentTime + Math.max(0.01, fadeIn));
-    src.connect(elGain);
+    song.out.connect(elGain);
     elGain.connect(analyser);
     analyser.connect(gain);
     gain.connect(this.out);
     this.trackGain = gain;
     if (ctx.state !== 'running') void ctx.resume();
-    if (el.src) void el.play().catch(() => undefined);
     /** After a cut: the file playing instead, the song position it plays at the context time `at`. */
     let cut: { source: AudioBufferSourceNode; gain: GainNode; at: number; pos: number } | null = null;
     /** The song's own file paused after a cut (a timer). */
     let pauseTimer = 0;
-    /** The context time the song came to its end (its position runs on past it, in silence), or -1. */
-    let endedAt = -1;
-    el.addEventListener('ended', () => {
-      if (!stopped) endedAt = ctx.currentTime;
-    });
     return {
       analyser,
       position: () => {
         if (cut && ctx.currentTime >= cut.at) return cut.pos + (ctx.currentTime - cut.at);
-        if (endedAt >= 0) return el.duration + (ctx.currentTime - endedAt);
-        return el.readyState >= 2 && !el.paused && el.currentTime > 0 ? el.currentTime : null;
+        return song.position();
       },
       seek: (pos: number) => {
-        if (cut) return;
-        el.currentTime = Math.max(0, pos);
-        endedAt = -1;
+        if (!cut) song.seek(pos);
       },
-      resume: () => {
-        if (stopped || cut || endedAt >= 0 || !el.paused || el.currentTime <= 0) return false;
-        void el.play().catch(() => undefined);
-        return true;
-      },
+      resume: () => !stopped && !cut && song.resume(),
       cutTo: (buffer: AudioBuffer, at: number, pos: number, bufferStart: number) => {
-        if (cut || stopped || el.paused) return false;
-        const when = ctx.currentTime + (at - el.currentTime);
-        if (when < ctx.currentTime + 0.05) return false;
+        if (cut || stopped) return false;
+        const when = song.timeOf(at);
+        if (when === null || when < ctx.currentTime + 0.05) return false;
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         const g = ctx.createGain();
         source.connect(g);
         g.connect(analyser);
         // A 10 ms crossfade on the downbeat, the new file started where it plays the song position `pos`.
-        const x = 0.01;
-        g.gain.setValueAtTime(0, when - x / 2);
-        g.gain.linearRampToValueAtTime(1, when + x / 2);
-        elGain.gain.setValueAtTime(1, when - x / 2);
-        elGain.gain.linearRampToValueAtTime(0, when + x / 2);
-        source.start(when - x / 2, Math.max(0, pos - bufferStart - x / 2));
+        const x = 0.01, from = onSample(ctx, when - x / 2);
+        g.gain.value = 0;
+        g.gain.setValueAtTime(0, from);
+        g.gain.linearRampToValueAtTime(1, from + x);
+        elGain.gain.setValueAtTime(1, from);
+        elGain.gain.linearRampToValueAtTime(0, from + x);
+        source.start(from, onSample(ctx, Math.max(0, pos - bufferStart - x / 2)));
         cut = { source, gain: g, at: when, pos };
-        pauseTimer = window.setTimeout(() => el.pause(), (when - ctx.currentTime + 0.2) * 1000);
+        pauseTimer = window.setTimeout(() => song.pause(), (when - ctx.currentTime + 0.2) * 1000);
         return true;
       },
       uncut: () => {
@@ -616,16 +585,12 @@ export class AudioSystem {
         gain.gain.setValueAtTime(gain.gain.value, t);
         gain.gain.linearRampToValueAtTime(0, t + fadeSeconds);
         window.setTimeout(() => {
-          el.pause();
-          el.removeAttribute('src');
-          el.load();
-          if (memory) URL.revokeObjectURL(memory);
+          song.close();
           try {
             cut?.source.stop();
           } catch {
             // (not started yet)
           }
-          src.disconnect();
           cut?.gain.disconnect();
           elGain.disconnect();
           analyser.disconnect();

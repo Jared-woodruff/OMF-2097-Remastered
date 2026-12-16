@@ -55,6 +55,36 @@ describe.skipIf(!hasGameData)('animation string tokens', () => {
   });
 });
 
+describe('animation strings that are hard to read', () => {
+  const engine = (s: string) => decodeScript(s).frames.map((f) => `${f.tags.map((g) => `${tagName(g.key)}${g.hasParam ? g.value : ''}`).join(' ')} ${f.sprite}:${f.tickLen}`.trim());
+  const studio = (s: string) => parseAnim(s).frames.map((f) => `${f.tags.filter((g) => g.name).map((g) => `${g.name}${g.value ?? ''}`).join(' ')} ${f.sprite}:${f.ticks}`.trim());
+
+  it('read with shorter tags where the longest one leaves text over', () => {
+    for (const [s, frames] of [
+      // Shredder's scrap: not "uj" and a stray "f2".
+      ['beujf2jfE3-beA1', ['be u jf2 jf 4:3', 'be 0:1']],
+      // (what reads at once stays as it is)
+      ['bujA5', ['b uj 0:5']],
+      // Nothing helps: the frame is left out, its text kept; the ones around it play.
+      ['beA1-uj?f2B2-sf4rC3', ['be 0:1', 'sf4 r 2:3']],
+    ] as [string, string[]][]) {
+      expect(engine(s), s).toEqual(frames);
+      expect(studio(s), s).toEqual(frames);
+      expect(formatAnim(parseAnim(s)), s).toBe(s);
+    }
+  });
+
+  it('do not hold the game up, however long and garbled', () => {
+    // ("be" also reads as b and e: more ways to read the text than could be tried one by one)
+    for (const s of [`A1-${'be'.repeat(30000)}?B2-C3`, `A1-${'be'.repeat(30000)}f2B2-C3`]) {
+      const from = performance.now();
+      expect(engine(s)).toEqual(['0:1', '2:3']);
+      expect(studio(s)).toEqual(['0:1', '2:3']);
+      expect(performance.now() - from).toBeLessThan(2000);
+    }
+  });
+});
+
 describe('editing animation strings', () => {
   it('changes only what is edited', () => {
     const t = parseAnim('sp7sf10l20s5A1-x+5B2-cpC2');

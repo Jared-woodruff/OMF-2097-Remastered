@@ -9,6 +9,7 @@
 // what it needs through GameState.credits (CreditsHooks); creditsView.ts draws the show from its timetable.
 import { audio, type Track } from '../../audio/audio';
 import { onKey } from '../../controller/input';
+import { isDesktop } from '../../platform/desktop';
 import { harName, langGet } from '../../resources/resources';
 import { ACT_DOWN, ACT_ESC, ACT_KICK, ACT_LEFT, ACT_PUNCH, ACT_RIGHT, ACT_UP, isArenaScene, SceneId, STATIC_TICKS } from '../constants';
 import type { GameState } from '../gameState';
@@ -91,8 +92,11 @@ export const FINALE_MIN_BARS = 10;
 /** Seconds after the final hit: the ring-out and the last picture, then the picture switches off. */
 const END_HOLD = 5.6;
 const SWITCH_OFF = 0.9;
-/** A song that has not started playing after this long (s) is given up (the game's ending theme plays instead). */
-const SONG_START_WAIT = 4;
+/**
+ * A song that has not started playing after this long (s) is given up (the game's ending theme plays instead); later in
+ * the desktop app, where it is only a slow PC that keeps it waiting.
+ */
+const SONG_START_WAIT = isDesktop ? 10 : 4;
 /** The end titles' clock standing still this long (s): the credits keep their own time instead. */
 const STALL_WAIT = 1.5;
 /** The winner's picture for the end titles, this long (s) before the cut (posing, the finishing move over). */

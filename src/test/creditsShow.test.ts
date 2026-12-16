@@ -6,6 +6,7 @@ import { SceneId } from '../game/constants';
 import { CREDIT_BATTLES, CREDITS_RULES } from '../game/credits/battles';
 import { CreditsRun, FINALE_MIN_BARS, TITLE_END_BAR } from '../game/credits/creditsRun';
 import { barAt, barTime, BEAT, ENDING_BAR, nextBar, SECTIONS, SONG_LENGTH } from '../game/credits/song';
+import { gradeMatrix } from '../game/credits/stageGl';
 import { createGame, hasGameData, HeadlessRunner } from './harness';
 
 const onGrid = (x: number, step: number) => Math.abs(x / step - Math.round(x / step)) < 1e-3;
@@ -19,6 +20,30 @@ describe('the credits song', () => {
     expect(barTime(1) - barTime(0)).toBeCloseTo(4 * BEAT, 9);
     expect(nextBar(barTime(20))).toBe(20);
     expect(nextBar(barTime(20) + 0.01)).toBe(21);
+  });
+});
+
+describe("the credits' stage", () => {
+  /** A color (0..1) through a filter. */
+  const filtered = (name: Parameters<typeof gradeMatrix>[0][0], v: number, [r, g, b]: number[]): number[] => {
+    const m = gradeMatrix([name, v]);
+    return [0, 1, 2].map((row) => m[row * 3] * r + m[row * 3 + 1] * g + m[row * 3 + 2] * b);
+  };
+  const close = (got: number[], want: number[]) => got.forEach((x, i) => expect(x).toBeCloseTo(want[i], 3));
+
+  it("grades its pictures' colors as CSS's filters do", () => {
+    const color = [0.8, 0.4, 0.1];
+    // Filters that change nothing.
+    for (const [name, v] of [['brightness', 1], ['sepia', 0], ['saturate', 1], ['hue-rotate', 0], ['hue-rotate', 360]] as const) close(filtered(name, v, color), color);
+    close(filtered('brightness', 0.5, color), [0.4, 0.2, 0.05]);
+    // All the color gone: its brightness, as a grey and as a brown.
+    close(filtered('saturate', 0, [1, 0, 0]), [0.213, 0.213, 0.213]);
+    close(filtered('sepia', 1, [1, 0, 0]), [0.393, 0.349, 0.272]);
+    // Greys have no hue to turn or strengthen.
+    for (const v of [-42, 90, 180]) close(filtered('hue-rotate', v, [0.5, 0.5, 0.5]), [0.5, 0.5, 0.5]);
+    close(filtered('saturate', 2.6, [0.5, 0.5, 0.5]), [0.5, 0.5, 0.5]);
+    // A quarter turn from red: green.
+    close(filtered('hue-rotate', 90, [1, 0, 0]), [0, 0.356, -0.574]);
   });
 });
 

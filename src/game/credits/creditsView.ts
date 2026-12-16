@@ -104,16 +104,7 @@ const CSS = `
 .omfc a, .omfc button { pointer-events: auto; }
 .omfc-stage { position: absolute; inset: 0; background: #03050f; }
 .omfc-stage.omfc-click { pointer-events: auto; cursor: default; }
-.omfs { position: absolute; inset: 0; overflow: hidden; }
-.omfs-world { position: absolute; inset: 0; }
-.omfs-world canvas, .omfs-front { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.omfs-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
-.omfs-robot_lit { opacity: 0; }
-.omfs-horizon { position: absolute; left: 0; right: 0; top: 0; height: 100%; pointer-events: none; opacity: 0; mix-blend-mode: screen;
-  background: linear-gradient(0deg, rgba(255,150,80,.85) 0%, rgba(255,95,120,.55) 16%, rgba(190,80,190,.22) 36%, transparent 62%); }
-.omfs::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: var(--veil, 0); mix-blend-mode: multiply;
-  background: radial-gradient(ellipse at 50% 40%, #1a2350 0%, #0a0f28 45%, #020308 100%); }
-.omfc-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.6)); }
+.omfs, .omfs-front { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* The game's screen (the whole window, or the computer's monitor: cut to its glass, its scanlines and reflections). */
 .omfc-crt { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
@@ -247,7 +238,7 @@ export function openCreditsView(opts: CreditsViewOptions): CreditsView {
   // (the credits are in English, laid out from the left whatever the game's language)
   root.lang = 'en';
   root.dir = 'ltr';
-  root.innerHTML = `<div class="omfc-stage"><div class="omfc-vignette"></div></div>
+  root.innerHTML = `<div class="omfc-stage"></div>
 <div class="omfc-card omfg"></div>
 <div class="omfc-crt omfg-scale"><div class="omfc-cover omfg"><div class="omfc-upnext"><div class="omfc-upnext-em"></div><div class="omfc-upnext-count omfg-s omfg-gold"></div>
   <div class="omfc-upnext-role omfg-b omfg-green"></div></div><i class="omfc-cover-edge"></i></div>
@@ -278,8 +269,7 @@ export function openCreditsView(opts: CreditsViewOptions): CreditsView {
   const stage = new Stage(calm);
   const title = new TitleCard(count);
   const finale = new FinaleRoll(opts.links, (b) => emblemHtml(b.emblem));
-  stageEl.prepend(stage.el);
-  stageEl.append(title.el, finale.el);
+  stageEl.append(stage.el, title.el, finale.el);
   // (the light in front: over the city)
   root.insertBefore(stage.front, flashEl);
   const screen = document.getElementById('screen');
@@ -643,7 +633,7 @@ export function openCreditsView(opts: CreditsViewOptions): CreditsView {
       stageEl.classList.toggle('omfc-click', !!look);
       if (!inTitle) title.hide();
       if (!inFinale) finale.el.style.display = 'none';
-      stage.update(look ?? { lift: 0, pan: 0, zoom: 1, dawn: 0, lit: 0, veil: 1, shake: 0, searchlights: 0, stars: 0 }, t, dt, level);
+      stage.update(look, t, dt, level);
       if (inTitle) {
         title.update(t, show.titleEnd, {
           strike: (at, x, y, big) => {
@@ -727,6 +717,7 @@ export function openCreditsView(opts: CreditsViewOptions): CreditsView {
       screen?.style.removeProperty('visibility');
       // (the winners' pictures: blobs held until let go)
       for (const url of stills) URL.revokeObjectURL(url);
+      stage.dispose();
       room.dispose();
       root.remove();
     },

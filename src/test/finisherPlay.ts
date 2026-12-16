@@ -26,6 +26,10 @@ export interface Finisher {
   /** The largest distance the beaten robot (and the winner) moved from one tick to the next while it ran. */
   maxJump: number;
   winnerJump: number;
+  /** The winner's script plays the beaten robot's animation (its first UA frame was reached)... */
+  held: boolean;
+  /** ...and the ticks the beaten robot was back in its defeat animation, whole, since then. */
+  whole: number;
 }
 
 export interface FinishResult {
@@ -34,6 +38,8 @@ export interface FinishResult {
   /** The fight reached its end (the arena closed). */
   over: boolean;
   finishers: Finisher[];
+  /** What the beaten robot shows at the end: its sprite's letter (Z: nothing, it is gone), '-' if none, '' before a knockout. */
+  left: string;
 }
 
 /** Where a robot's opaque pixels are drawn: per screen row, the leftmost and rightmost column. */
@@ -109,6 +115,7 @@ export function playFinish(w: number, l: number, arena: number, seed: number, op
   const finishers: Finisher[] = [];
   let hooked = false;
   let winner = -1;
+  let left = '';
   let lastTick = -1;
   let lastX = NaN, lastWx = NaN;
   for (let ms = 0; ms < 120_000 && !over; ms += 1000 / 60) {
@@ -121,7 +128,7 @@ export function playFinish(w: number, l: number, arena: number, seed: number, op
         if (e.type !== HarEventType.SCRAP && e.type !== HarEventType.DESTRUCTION) return;
         finishers.push({
           kind: e.type === HarEventType.SCRAP ? 'SCRAP' : 'DESTRUCTION', wx: Math.round(o[i]!.posX), lx: Math.round(o[1 - i]!.posX),
-          caught: -1, ticks: 0, touching: 0, minGap: 999, wall: false, maxJump: 0, winnerJump: 0,
+          caught: -1, ticks: 0, touching: 0, minGap: 999, wall: false, maxJump: 0, winnerJump: 0, held: false, whole: 0,
         });
       }));
     }
@@ -130,6 +137,8 @@ export function playFinish(w: number, l: number, arena: number, seed: number, op
     lastTick = gs.tick;
     const wo = o[winner]!, lo = o[1 - winner]!;
     opts.trace?.push(`${gs.tick}: W ${describeHar(wo)} | L ${describeHar(lo)} | gap ${gapBetween(wo, lo)}`);
+    const shown = lo.animationState.reader.frame();
+    left = shown ? String.fromCharCode(65 + shown.sprite) : '-';
     const f = finishers[finishers.length - 1];
     const h = harData(wo);
     const jump = Math.abs(lo.posX - lastX), wJump = Math.abs(wo.posX - lastWx);
@@ -141,6 +150,8 @@ export function playFinish(w: number, l: number, arena: number, seed: number, op
     if (wo.posX <= ARENA_LEFT_WALL || wo.posX >= ARENA_RIGHT_WALL) f.wall = true;
     const ls = harData(lo).state;
     if (f.caught < 0 && (ls === HarState.RECOIL || ls === HarState.WALLDAMAGE)) f.caught = gs.tick;
+    if (wo.frameIsSet(Tag.UA)) f.held = true;
+    if (f.held && ls === HarState.DEFEAT) f.whole++;
     if (f.caught >= 0) {
       const gap = gapBetween(wo, lo);
       f.ticks++;
@@ -148,5 +159,5 @@ export function playFinish(w: number, l: number, arena: number, seed: number, op
       f.minGap = Math.min(f.minGap, gap);
     }
   }
-  return { winner, over, finishers };
+  return { winner, over, finishers, left };
 }

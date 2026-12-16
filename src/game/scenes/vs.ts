@@ -42,6 +42,8 @@ const WELDER_ARC = 6;
 /** Kreissack's words when the difficulty is too low for him: their box, ending a pixel above the screen's bottom. */
 const KREISSACK_INSULT_Y = 145;
 const KREISSACK_INSULT_H = 54;
+/** Columns kept free between the pilots' words and their portraits (the HD ones' edges reach out a little). */
+const WORDS_AIR = 3;
 const COLOR_GREEN = 0xa7;
 /**
  * The line that says what starts the fight, and when it comes (static ticks: 1.5 s, so the screen shows as it was
@@ -234,6 +236,53 @@ function createInsultText(str: string, w: number, h: number): Text {
   return new Text(FontSize.SMALL, w, h, str).setHAlign(HAlign.CENTER).setVAlign(VAlign.MIDDLE).setColor(COLOR_YELLOW);
 }
 
+/** The columns a portrait covers in the rows `top` to `bottom` of the screen: the first and the last, or null. */
+function coveredColumns(portrait: GameObject, top: number, bottom: number): [number, number] | null {
+  const b = portrait.renderBounds();
+  if (!b) return null;
+  const { surf } = b;
+  const mirrored = portrait.direction === OBJECT_FACE_LEFT;
+  let lo = Infinity, hi = -Infinity;
+  for (let sy = Math.max(top, Math.trunc(b.y)); sy < Math.min(bottom, b.y + b.h); sy++) {
+    const row = Math.min(surf.h - 1, Math.trunc(((sy - Math.trunc(b.y)) * surf.h) / b.h)) * surf.w;
+    for (let i = 0; i < b.w; i++) {
+      const px = Math.min(surf.w - 1, Math.trunc((i * surf.w) / b.w));
+      if (surf.data[row + (mirrored ? surf.w - 1 - px : px)] === surf.transparent) continue;
+      lo = Math.min(lo, Math.trunc(b.x) + i);
+      hi = Math.max(hi, Math.trunc(b.x) + i);
+    }
+  }
+  return hi < lo ? null : [lo, hi];
+}
+
+/**
+ * The column a pilot's words go to, their box wanted at (x, y): there, or as far aside as it takes to keep them clear of
+ * the portraits on both sides, in a narrower box if the room between these is too small. (The portraits are drawn over the
+ * words, and the original's places run under the widest ones: Major Kreissack's covered the ends of his own lines.)
+ */
+function placeWords(text: Text, x: number, y: number, left: GameObject, right: GameObject): number {
+  const { w, h } = text;
+  const from = (coveredColumns(left, y, y + h)?.[1] ?? -1) + 1 + WORDS_AIR;
+  const to = (coveredColumns(right, y, y + h)?.[0] ?? 320) - WORDS_AIR;
+  const extent = (): [number, number] => {
+    let lo = Infinity, hi = -Infinity;
+    for (const g of text.glyphs()) {
+      lo = Math.min(lo, g.x);
+      hi = Math.max(hi, g.x + g.w);
+    }
+    return hi < lo ? [0, 0] : [lo, hi];
+  };
+  let [lo, hi] = extent();
+  if (hi - lo > to - from) {
+    text.setBox(to - from, h);
+    x += Math.trunc((w - text.w) / 2);
+    [lo, hi] = extent();
+  }
+  if (x + hi > to) x = to - hi;
+  if (x + lo < from) x = from - lo;
+  return x;
+}
+
 /** sprite_create(photo) + create_animation_from_single(): a portrait object animation made of one photo. */
 function photoAnimation(photo: Sprite | null, key: string): Animation {
   let surf: Surface | null = null;
@@ -255,8 +304,8 @@ export class VsScene extends Scene {
   netReady: [boolean, boolean] = [false, false];
   private netBadges: { you: Text; ready: Text } | null = null;
   insults: (Text | null)[] = [null, null];
-  /** Kreissack, but not on Veteran or higher: he will not fight. */
-  private easyKreissack = false;
+  /** Where they are drawn (see placeWords). */
+  readonly insultPos: [number, number][] = [[77, 150], [110, 170]];
   arenaName: Text | null = null;
   arenaDesc: Text | null = null;
   /** What starts the fight (HINT_AFTER), when this computer's players start it. */
@@ -341,6 +390,7 @@ export class VsScene extends Scene {
     player1Har.setHalt(1);
     gs.addObject(player1Har, RENDER_LAYER_MIDDLE, false, false);
 
+    let portraits: [GameObject, GameObject] | null = null;
     if (p2Pilot) {
       const player2Har = new GameObject(gs, 160, 0);
       player2Har.setAnimation(ani);
@@ -379,6 +429,7 @@ export class VsScene extends Scene {
       player2Portrait.direction = OBJECT_FACE_LEFT;
       player2Portrait.setHalt(1);
       gs.addObject(player2Portrait, RENDER_LAYER_TOP, false, false);
+      portraits = [player1Portrait, player2Portrait];
     } else {
       // plug time!
       const fightStats = gs.fightStats;
@@ -443,14 +494,15 @@ export class VsScene extends Scene {
     // Insults
     // (OMF Studio's tests show a mod pilot's words to him whatever the difficulty)
     const easyKreissack = p2Pilot !== null && p2Pilot.pilotId === PilotId.KREISSACK && settings().gameplay.difficulty < 2 && !gs.modeRun && !gs.modTest;
-    this.easyKreissack = easyKreissack;
     if (easyKreissack) {
       // kreissack, but not on Veteran or higher (the reference's box ran 25 pixels past the screen's bottom, and the
       // text, centered in it, with it: this one ends on the screen, between the portraits)
       this.insults = [null, createInsultText(lang(747), 170, KREISSACK_INSULT_H)];
+      this.insultPos[1] = [80, KREISSACK_INSULT_Y];
     } else if (player1.chr && p2Pilot) {
       // tournament mode
       this.insults = [null, createInsultText(trnText(p2Pilot.quotes[0] ?? '', p2Pilot.quotes[1]), 150, 60)];
+      this.insultPos[1] = [100, 145];
     } else if (p2Pilot) {
       // 1 player: what the player's pilot says, and the opponent's answer. A mod pilot says its own lines (its line for
       // that original pilot, or its line for anyone), and gives the originals theirs; otherwise the originals speak to
@@ -461,6 +513,12 @@ export class VsScene extends Scene {
         createInsultText(va ? va.to[b] || va.line : vb?.from[a] || lang(749 + 11 * a + pilotStyle(b)), 150, 30),
         createInsultText(vb ? vb.to[a] || vb.line : va?.from[b] || lang(870 + 11 * b + pilotStyle(a)), 150, 30),
       ];
+    }
+    if (portraits) {
+      for (const [i, text] of this.insults.entries()) {
+        const [x, y] = this.insultPos[i];
+        if (text) this.insultPos[i] = [placeWords(text, x, y, ...portraits), y];
+      }
     }
 
     // Arena
@@ -823,7 +881,6 @@ export class VsScene extends Scene {
   /** vs_render (drawn after the background, before the scene objects) */
   override render(): void {
     const gs = this.gs;
-    const player1 = gs.getPlayer(0);
     const player2 = gs.getPlayer(1);
     const p2Pilot = playerPilot(player2);
     video.setTag(TAG_MENU); // texts and the arena selection box are menu UI (informational tag)
@@ -833,19 +890,12 @@ export class VsScene extends Scene {
       video.draw(this.arenaSelectBg, 55, ARENA_BOX_Y);
       this.arenaName?.draw(56 + 72, 152);
       this.arenaDesc?.draw(56 + 72, 153);
-    } else if (this.easyKreissack) {
-      // kreissack, but not on Veteran or higher
-      this.insults[1]?.draw(80, KREISSACK_INSULT_Y);
-    } else if (player1.chr && p2Pilot) {
-      // tournament insults
-      this.insults[1]?.draw(100, 145);
     } else if (p2Pilot === null) {
       // plug screen fight stats
       if (gs.fightStats.winner >= 0) this.renderFightStats();
     } else {
-      // 1 player mode insults
-      this.insults[0]?.draw(77, 150);
-      this.insults[1]?.draw(110, 170);
+      // the pilots' words (one player: both; a tournament, Kreissack below Veteran: the opponent's)
+      for (const [i, text] of this.insults.entries()) text?.draw(...this.insultPos[i]);
     }
   }
 

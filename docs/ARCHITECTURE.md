@@ -387,9 +387,10 @@ only plays the originals, and the mod proves the modding system with content as 
 - **Remaster credits** (`game/credits/`): EXTRAS › CREDITS, scored to the credits' song. `song.ts` is the song as
   music: its steady tempo (137.98 BPM, a beat tracker's 679 beats over the master within 10 ms of a straight line), its
   bars (bar k's downbeat is beat 2 + 4k; bar 168 is the final hit) and sections. `conductor.ts` is the credits' clock:
-  the song's position (the track's own, run on the page clock between its updates) or, without the song (no audio, the
-  file missing, the tests), the credits' own time counted in static ticks (`GameState.staticTick` calls
-  `CreditsHooks.staticTick`). `battles.ts` holds the fights: every credit, its robot, colors, opponent, arena and seed
+  the song's position (the track's own, which comes in steps, long ones on some systems: the clock runs evenly on the
+  page's and is held to where the position was furthest ahead lately; a song that stands still stops it) or, without
+  the song (no audio, the file missing, the tests), the credits' own time counted in static ticks
+  (`GameState.staticTick` calls `CreditsHooks.staticTick`). `battles.ts` holds the fights: every credit, its robot, colors, opponent, arena and seed
   (`CREDITS_RULES`: both robots the computer's at ULTIMATE, the normal speed, both as strong, no HYPER moves, a single
   round, the match rules' defaults, so a fight plays out the same every time; `src/gen/dev/creditsSeeds.test.ts` scores
   seeds for fights that go back and forth, and the credit wins every one it keeps), and the game ticks measured from the
@@ -411,15 +412,22 @@ only plays the originals, and the mod proves the modding system with content as 
   window too small or too tall for the tower's card to be read keeps the fights full screen. The picture is rendered in
   Blender by `tools/blender/credits_computer.py`, finished by `credits_computer_post.py`, measured by
   `credits_screen_grid.py` and `credits_layout.py`, and made into `public/credits/computer` by
-  `credits_computer_web.py`), `stage.ts` (the main menu's painted layers as page pictures under a moving
-  camera, graded from night to dawn; canvases for the lightning, searchlights, stars, the spotlight on the statue, embers
-  and sparks), `titleCard.ts` (the 1994 intro's logo, lightning and digits, cut out of the HD artwork by
+  `credits_computer_web.py`), `stage.ts` (the main menu's painted layers under a moving camera, graded
+  from night to dawn, with the lightning, searchlights, stars, the spotlight on the statue and the embers: one canvas
+  drawn with WebGL2 by `stageGl.ts`, which works the colors out as CSS's filters and blend modes do; the sparks in front
+  of the titles on a canvas of their own), `titleCard.ts` (the 1994 intro's logo, lightning and digits, cut out of the HD artwork by
   `tools/credits/title.py`, struck in on the drop and written 2 0 9 7 on the next bar's beats) and `finaleRoll.ts` (the
   winners, each with a picture taken of its fight: `CreditsRun.rendered` after the game draws a frame; the credits a
-  phrase at a time; the final frame). The song plays through `AudioSystem.playTrack` (a media element at the music
-  volume, with an analyser for the equalizer and the embers; END.PSM when it cannot be played). Tests:
-  `test/creditsBattles.test.ts` (every fight won), `test/creditsShow.test.ts` (the timetable on the song's grid, the
-  stored ticks, the cut, skipping). Dev: `?credits=n` (the n-th fight; 8: the end titles).
+  phrase at a time; the final frame). The song plays through `AudioSystem.playTrack` (at the music volume, with an
+  analyser for the equalizer and the embers; END.PSM when it cannot be played), by one of the two players in
+  `audio/songPlayer.ts`: `SongElement`, a media element, on Windows and on the web; `SongPieces` in the desktop app on
+  macOS and Linux, where WebKit's media player needs byte ranges the app does not serve and, on Linux, loses sound on
+  its way into Web Audio and reports positions seconds off. It cuts the FLAC file into pieces of 3.4 s while it is still
+  being read (`audio/flac.ts`), has them decoded a few ahead and sets them one after the other on the Web Audio clock,
+  which is then the song's position too. Tests: `test/creditsBattles.test.ts` (every fight won),
+  `test/creditsShow.test.ts` (the timetable on the song's grid, the stored ticks, the cut, skipping),
+  `test/creditsSong.test.ts` (the clock on positions in steps, the pieces against the file, their places on the audio
+  clock). Dev: `?credits=n` (the n-th fight; 8: the end titles).
 - **HTML over the game**: notices (`platform/toast.ts`), achievement banners (`platform/achievementBanner.ts`, queued,
   from `records.unlock`), the main menu's name and version (`platform/versionLabel.ts`, the version from package.json
   through Vite's `__APP_VERSION__`) and the loading screen (`index.html`, `bootStatus` in `main.ts`; the logo is
