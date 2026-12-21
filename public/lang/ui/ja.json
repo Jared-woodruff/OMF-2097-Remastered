@@ -923,6 +923,7 @@
  "{name} IS ON FROM THE NEXT START": "{name}は次回の起動からオンになります",
  "{name} WINS {won}-{lost}": "{name}の勝利 {won}-{lost}",
  "{name} WINS!": "{name}の勝利！",
+ "{name} could not be saved: the storage is full or blocked.": "{name}を保存できませんでした。ストレージがいっぱいか、ブロックされています。",
  "{name}'S GAME": "{name}のゲーム",
  "{name}: {n} OPPONENTS FROM THE {base} ON THE NEW ROBOTS.": {
   "other": "{name}: {base}の対戦相手{n}人が、全員新ロボットで登場。"

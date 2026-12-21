@@ -938,6 +938,7 @@
  "{name} IS ON FROM THE NEXT START": "{name} ВКЛЮЧИТСЯ СО СЛЕДУЮЩЕГО ЗАПУСКА",
  "{name} WINS {won}-{lost}": "{name} ПОБЕЖДАЕТ {won}-{lost}",
  "{name} WINS!": "{name} ПОБЕЖДАЕТ!",
+ "{name} could not be saved: the storage is full or blocked.": "Не удалось сохранить {name}: хранилище заполнено или заблокировано.",
  "{name}'S GAME": "ИГРА {name}",
  "{name}: {n} OPPONENTS FROM THE {base} ON THE NEW ROBOTS.": {
   "one": "{name}: {n} СОПЕРНИК ИЗ ТУРНИРА {base} НА НОВЫХ РОБОТАХ.",

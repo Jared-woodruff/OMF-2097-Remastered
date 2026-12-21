@@ -22,6 +22,8 @@ export function winLine(harId: number): string {
 /** Decoded lines by `voice/line`, and the loads under way. */
 const buffers = new Map<string, AudioBuffer>();
 const pending = new Map<string, Promise<AudioBuffer | null>>();
+/** Lines that could not be loaded (a lost connection): tried again when they are next to be said. */
+const failed = new Set<string>();
 
 function line(voice: AnnouncerVoice, name: string): Promise<AudioBuffer | null> {
   const key = `${voice}/${name}`;
@@ -30,11 +32,16 @@ function line(voice: AnnouncerVoice, name: string): Promise<AudioBuffer | null> 
     p = fetch(`audio/announcer/${key}.mp3`)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`))))
       .then((data) => audio.decode(data))
+      .catch(() => null) // not there: not said
       .then((buf) => {
         if (buf) buffers.set(key, buf);
+        else {
+          pending.delete(key);
+          failed.add(key);
+        }
         return buf;
-      })
-      .catch(() => null); // not there: not said
+      });
+    failed.delete(key);
     pending.set(key, p);
   }
   return p;
@@ -56,6 +63,7 @@ export function announce(name: string): void {
   if (voice === 'off') return;
   const buf = buffers.get(`${voice}/${name}`);
   if (buf) audio.playBuffer(buf, volume());
+  else if (failed.has(`${voice}/${name}`)) void line(voice, name);
 }
 
 /** Loads a voice and lets it be heard (the options menu): "Fight!", as soon as it is there, if still chosen. */

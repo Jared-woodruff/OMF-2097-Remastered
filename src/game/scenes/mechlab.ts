@@ -7,26 +7,29 @@ import { mechAnimation } from '../../gen/mechlabModel';
 import type { CtrlEvent } from '../../controller/controller';
 import { isDown } from '../../controller/input';
 import { KeyboardController, MENU_POLL_KEYS } from '../../controller/keyboard';
+import type { PointerKind } from '../../controller/mouse';
 import { Pilot } from '../../formats/pilot';
 import { Animation, RSprite } from '../../resources/animation';
 import { bkGetInfo, hasFighter, langGet } from '../../resources/resources';
-import { sgLoadPilot, sgSave } from '../../resources/sgmanager';
+import { sgExists, sgLoadPilot } from '../../resources/sgmanager';
 import { TAG_BACKGROUND, TAG_MENU, TAG_NONE, video } from '../../video/draw';
 import type { Surface } from '../../video/surface';
 import { ACT_ESC, ACT_PUNCH, ACT_STOP, CtrlType, PSM_FILES, SceneId } from '../constants';
 import { gamePlayerGetPilot, gamePlayerSetPilot, registerScene, type GameState } from '../gameState';
 import { FontSize, HAlign, Text, TEXT_MEDIUM_GREEN, VAlign } from '../gui/text';
 import type { TrnMenu } from '../gui/trnMenu';
-import { GuiFrame, Label, menuBackground, MenuBackgroundStyle, menuShade, type GuiTheme } from '../gui/widgets';
+import { GuiFrame, Label, menuBackground, MenuBackgroundStyle, menuShade, renderedFrames, type GuiTheme } from '../gui/widgets';
 import { GameObject } from '../object';
 import { Scene } from '../scene';
 import { settings, type KeyBindings } from '../settings';
 import { chrCreate, chrFromTrn, type ChrEnemy } from '../tournament/chr';
+import { savePilot } from '../tournament/savePilot';
 import { cFormat, DashboardType, MECHLAB_YELLOW } from './mechlab/common';
 import {
   dashboardWidgetsCreate, labDashMainChrDelete, labDashMainChrDone, labDashMainChrInit, labDashMainChrLeft, labDashMainChrLoad,
   labDashMainChrRight, labDashMainCreate, labDashMainPhotoLeft, labDashMainPhotoRight, labDashMainPhotoSelect, labDashMainUpdate,
-  labDashSimCreate, labDashSimDone, labDashSimInit, labDashSimLeft, labDashSimRight, labDashSimUpdate, type DashboardWidgets,
+  labDashSimCreate, labDashSimDone, labDashSimInit, labDashSimLeft, labDashSimRight, labDashSimSelect,
+  labDashSimUpdate, type DashboardWidgets,
 } from './mechlab/labDashMain';
 import { labDashNewplayerCreate, type NewplayerWidgets } from './mechlab/labDashNewplayer';
 import {
@@ -39,6 +42,11 @@ import { labMenuSelectCreate } from './mechlab/labMenuSelect';
 import { tr } from '../../i18n/i18n';
 
 export { DashboardType, MECHLAB_BRIGHT_GREEN, MECHLAB_DARK_GREEN, MECHLAB_YELLOW } from './mechlab/common';
+
+/** The original game's question before a new pilot replaces a saved one, with the keys that answer it. */
+export function overwriteQuestion(name: string): string {
+  return `${cFormat(256, langGet(221), name)}\n\nENTER: ${langGet(229)}   ESC: ${langGet(228)}`;
+}
 
 // Colors specific to palette used by mechlab
 const TEXT_PRIMARY_COLOR = 0xfe;
@@ -96,6 +104,8 @@ export class MechlabScene extends Scene {
   /** Required by the hint component */
   theme: GuiTheme;
   popup: Text | null = null;
+  /** The popup asks whether the new pilot may replace the saved one with the same file name. */
+  private asksOverwrite = false;
   popupBg1: Surface;
   popupBg2: Surface;
 
@@ -273,11 +283,17 @@ export class MechlabScene extends Scene {
     return null;
   }
 
+  /** Saves the loaded character, if there is one (the player is told when that fails). */
+  saveCharacter(): void {
+    const chr = this.gs.getPlayer(0).chr;
+    if (chr) savePilot(chr);
+  }
+
   /** mechlab_free(): saves the character. */
   override free(): void {
     const player1 = this.gs.getPlayer(0);
     // save the character file
-    if (player1.chr !== null && !sgSave(player1.chr)) console.error(`Failed to save pilot ${player1.chr.pilot.name}`);
+    this.saveCharacter();
 
     for (const o of this.bgObj) o.free();
     this.popup = null;
@@ -324,12 +340,13 @@ export class MechlabScene extends Scene {
   }
 
   /**
-   * mechlab_sim_menu_create(). Quirk kept: SELECT runs the save game *delete* callback (lab_dash_main_chr_delete) on
-   * the player's own pilot; the character is saved again when the mechlab is left for the fight.
+   * mechlab_sim_menu_create(). Deviation: in the reference, SELECT runs the save game *delete* callback
+   * (lab_dash_main_chr_delete) on the player's own pilot, who is only saved again when the mechlab is left: a refused
+   * fight, or the game closed before, lost them.
    */
   simMenuCreate(): TrnMenu {
     const dw = this.dw;
-    const menu = labMenuSelectCreate(this, (c) => labDashMainChrDelete(c, dw), (c) => labDashSimLeft(c, dw),
+    const menu = labMenuSelectCreate(this, (c) => labDashSimSelect(c), (c) => labDashSimLeft(c, dw),
       (c) => labDashSimRight(c, dw), langGet(227), true);
     menu.setSubmenuInitCb(labDashSimInit);
     menu.setSubmenuDoneCb(labDashSimDone);
@@ -339,8 +356,8 @@ export class MechlabScene extends Scene {
   }
 
   /** mechlab_open_popup(): a message box closed by any key; the scene does not tick meanwhile. */
-  openPopup(message: string): void {
-    this.popup = new Text(FontSize.BIG, POPUP_TEXT_W, POPUP_TEXT_H, message).setVAlign(VAlign.MIDDLE).setHAlign(HAlign.CENTER);
+  openPopup(message: string, font = FontSize.BIG): void {
+    this.popup = new Text(font, POPUP_TEXT_W, POPUP_TEXT_H, message).setVAlign(VAlign.MIDDLE).setHAlign(HAlign.CENTER);
   }
 
   /** mechlab_update(): follows HAR changes and refreshes the dashboard. */
@@ -417,7 +434,7 @@ export class MechlabScene extends Scene {
           if (pilot !== oldchr.pilot) pilot.photo = null;
           else gamePlayerSetPilot(player1, null);
         }
-        if (!sgSave(chr)) console.error(`Failed to save pilot ${chr.pilot.name}`);
+        savePilot(chr);
         // force the character to reload because its just easier
         player1.chr = null;
       }
@@ -459,6 +476,8 @@ export class MechlabScene extends Scene {
       // Dashboard for new player
       case DashboardType.NEW_PLAYER: {
         if (player1.chr) {
+          // (ESC loads the character again: with what they trained and bought here)
+          this.saveCharacter();
           if (player1.chr.pilot === gamePlayerGetPilot(player1)) gamePlayerSetPilot(player1, new Pilot());
           player1.chr = null;
         }
@@ -499,6 +518,8 @@ export class MechlabScene extends Scene {
    * ending cutscene of a champion; the rest goes to the text input (new pilot) or the menus.
    */
   override keyEvent(code: string, e: KeyboardEvent): boolean {
+    // (a question about the name: the keys answer it, by polling)
+    if (this.asksOverwrite) return true;
     const player1 = this.gs.getPlayer(0);
     // (a new pilot's name takes every key the menus don't poll: the modern layout binds letters to player 1)
     const typing = this.dashtype === DashboardType.NEW_PLAYER && !MENU_POLL_KEYS.has(code);
@@ -519,6 +540,11 @@ export class MechlabScene extends Scene {
     }
     if (this.dashtype === DashboardType.NEW_PLAYER) return this.dashboard?.keyEvent(code, e) ?? false;
     return this.frame.keyEvent(code, e);
+  }
+
+  /** Mouse on a message box: a click closes it, as any key does; a question waits for ENTER or ESC (a right click is ESC). */
+  override pointer(_x: number, _y: number, kind: PointerKind): boolean {
+    return this.asksOverwrite && kind === 'click';
   }
 
   /** mechlab_render() (drawn over the scene background) */
@@ -547,6 +573,8 @@ export class MechlabScene extends Scene {
     this.hint.render();
 
     if (this.popup) {
+      // (the mouse does not reach the menu behind the box: see pointer)
+      renderedFrames.length = 0;
       video.drawRemap(this.popupBg1, Math.trunc((NATIVE_W - POPUP_BG_W) / 2), POPUP_CENTERY - Math.trunc(POPUP_BG_H / 2), 4, 1, 0);
       video.draw(this.popupBg2, Math.trunc((NATIVE_W - POPUP_BG_W) / 2), POPUP_CENTERY - Math.trunc(POPUP_BG_H / 2));
       this.popup.draw(Math.trunc((NATIVE_W - POPUP_TEXT_W) / 2), POPUP_CENTERY - Math.trunc(POPUP_TEXT_H / 2));
@@ -582,7 +610,13 @@ export class MechlabScene extends Scene {
       if (i.type !== 'action') continue;
       const action = i.action;
       if (this.popup) {
-        if (action !== ACT_STOP) this.popup = null;
+        if (action === ACT_STOP) continue;
+        this.popup = null;
+        if (this.asksOverwrite) {
+          this.asksOverwrite = false;
+          // (ENTER goes on with the name; anything else goes back to it)
+          if (action === ACT_PUNCH && !this.isTypingKey(action)) this.rootMenu().finish();
+        }
         continue;
       } else if (this.dashtype === DashboardType.NEW_PLAYER) {
         // If inputting text for new player name is done, switch to next view. If ESC, exit view.
@@ -595,7 +629,13 @@ export class MechlabScene extends Scene {
           const name = input ? input.value() : '';
           if (name.length > 0) {
             player1.pilot.name = name;
-            this.rootMenu().finish(); // This will trigger the next view in dynamicTick
+            if (sgExists(name)) {
+              // (deviation: the reference replaces that pilot without a word; the original game asked, in these words)
+              this.asksOverwrite = true;
+              this.openPopup(overwriteQuestion(name), FontSize.SMALL);
+            } else {
+              this.rootMenu().finish(); // This will trigger the next view in dynamicTick
+            }
           }
         } else {
           this.dashboard?.action(action, i.source);

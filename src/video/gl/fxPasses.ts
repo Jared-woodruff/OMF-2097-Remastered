@@ -51,6 +51,8 @@ export class FxPasses {
   private shaftTarget: RenderTarget | null = null;
   private readonly floatLights: boolean;
   readonly black: WebGLTexture;
+  /** Its shader programs (not checked yet: see Program). */
+  readonly programs: Program[];
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.particleProg = new Program(gl, FX_PARTICLE_VS, FX_PARTICLE_FS, 'fxParticles');
@@ -60,6 +62,7 @@ export class FxPasses {
     this.barrierProg = new Program(gl, FULLSCREEN_VS, FX_BARRIER_FS, 'fxBarrier');
     this.downProg = new Program(gl, FULLSCREEN_VS, HD_DOWN_FS, 'fxDown');
     this.blurProg = new Program(gl, FULLSCREEN_VS, HD_BLUR_FS, 'fxBlur');
+    this.programs = [this.particleProg, this.lightProg, this.worldProg, this.shaftsProg, this.barrierProg, this.downProg, this.blurProg];
     this.floatLights = !!gl.getExtension('EXT_color_buffer_float');
 
     this.particleVao = gl.createVertexArray()!;

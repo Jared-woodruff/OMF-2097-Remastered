@@ -156,10 +156,10 @@ export function hdSpritesCard(o: HdSprites): HTMLElement {
     await busyWith('bringing in HD pictures', () => bringIn(files));
   };
   const bringIn = async (files: File[]) => {
-    const pictures = await picturesFromFiles(files);
+    const problems: string[] = [];
+    const pictures = await picturesFromFiles(files, problems);
     const anims = o.anims();
     const hd = o.get() ?? emptyHd();
-    const problems: string[] = [];
     let n = 0;
     for (const [name, data] of pictures) {
       const at = parseStem(o.prefix, name);
@@ -231,8 +231,11 @@ export function hdPictureRow(o: HdPicture): HTMLElement {
       toast(`${f.name} cannot be the HD picture of ${o.what}: ${problem}.`, true, 7000);
       return;
     }
-    o.set(await compactPicture(data));
-    o.changed();
+    // (undo and redo wait meanwhile, as above)
+    await busyWith('bringing in an HD picture', async () => {
+      o.set(await compactPicture(data));
+      o.changed();
+    });
     render();
   };
   const saveTemplate = async () => {

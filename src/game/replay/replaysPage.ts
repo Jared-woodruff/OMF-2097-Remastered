@@ -134,6 +134,7 @@ export class ReplaysPage extends Page {
     this.busy = false;
     this.status = n ? trn(n, 'LOADED {n} FIGHT', 'LOADED {n} FIGHTS') : tr('NO RECORDING COULD BE READ');
     this.sel = 0;
+    this.confirmDelete = false;
     await this.reload();
   }
 

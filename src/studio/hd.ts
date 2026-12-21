@@ -66,7 +66,7 @@ export async function compactPicture(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 /** Pictures from files: PNG and WebP pictures, and zip archives of them, by name (without folders or extension). */
-export async function picturesFromFiles(files: File[]): Promise<Map<string, Uint8Array>> {
+export async function picturesFromFiles(files: File[], unread: string[] = []): Promise<Map<string, Uint8Array>> {
   const out = new Map<string, Uint8Array>();
   const add = (name: string, data: Uint8Array) => {
     const base = name.split('/').pop()!.toLowerCase();
@@ -74,10 +74,14 @@ export async function picturesFromFiles(files: File[]): Promise<Map<string, Uint
     if (m && imageSize(data)) out.set(m[1], data);
   };
   for (const f of files) {
-    const data = new Uint8Array(await f.arrayBuffer());
-    if (/\.zip$/i.test(f.name)) {
-      for (const [name, entry] of await unzip(data)) add(name, entry);
-    } else add(f.name, data);
+    try {
+      const data = new Uint8Array(await f.arrayBuffer());
+      if (/\.zip$/i.test(f.name)) {
+        for (const [name, entry] of await unzip(data)) add(name, entry);
+      } else add(f.name, data);
+    } catch (err) {
+      unread.push(`${f.name}: it cannot be read (${(err as Error)?.message ?? err}).`);
+    }
   }
   return out;
 }

@@ -151,7 +151,11 @@ function indexOf(voice: Voice): Promise<Set<string> | null> {
     p = fetch(`audio/news/${voice}/index.json`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))))
       .then((j: { recordings: string[] }) => new Set(j.recordings))
-      .catch(() => null); // no recordings: the news is not read
+      .catch(() => {
+        // (no recordings: the news is not read; the next report asks again)
+        indexes.delete(voice);
+        return null;
+      });
     indexes.set(voice, p);
   }
   return p;
@@ -169,7 +173,12 @@ function recording(voice: Voice, id: string): Promise<AudioBuffer | null> {
     p = fetch(`audio/news/${key}.mp3`)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`))))
       .then((data) => audio.decode(data))
-      .catch(() => null);
+      .catch(() => null)
+      .then((buf) => {
+        // (a failure is not kept: the next report tries again)
+        if (!buf) buffers.delete(key);
+        return buf;
+      });
   }
   buffers.set(key, p);
   if (buffers.size > KEPT_RECORDINGS) buffers.delete(buffers.keys().next().value!);

@@ -118,6 +118,7 @@ export class CustomTournamentsPage extends Page {
 
   private async importFiles(): Promise<void> {
     const files = await pickFiles('.omftrn,.json');
+    this.confirmDelete = false;
     let n = 0;
     for (const f of files) {
       try {
@@ -203,7 +204,10 @@ export class CustomTournamentsPage extends Page {
       const i = Math.floor((y - LIST_Y + 3) / LIST_ROW);
       if (i >= 0 && i < CUSTOM_SLOTS && x > 20 && x < 300) {
         if (i === this.sel) this.open(i);
-        else this.sel = i;
+        else {
+          this.sel = i;
+          this.confirmDelete = false;
+        }
         return true;
       }
       return false;
