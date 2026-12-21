@@ -107,6 +107,8 @@ export function labDashMainChrLoad(c: Component, dw: DashboardWidgets): boolean 
   const p1 = dw.scene.gs.getPlayer(0);
   const chr = dw.savegames?.[dw.index];
   if (chr) {
+    // (what the one before trained and bought since the mechlab opened stays theirs: the reference saves only on leaving)
+    dw.scene.saveCharacter();
     // (the reference asserts that a character was loaded before and frees it; with none it would crash)
     p1.chr = chr;
     gamePlayerSetPilot(p1, chr.pilot);
@@ -230,6 +232,12 @@ function simSelect(dw: DashboardWidgets): boolean {
   for (let i = 0; i < chr.pilot.enemiesExUnranked; i++) {
     if (chr.enemies[i].pilot.rank === dw.simRank) labDashSimUpdate(dw.scene, dw, chr.enemies[i].pilot);
   }
+  return true;
+}
+
+/** The opponent is chosen: the menu closes, and labDashSimDone starts the fight. */
+export function labDashSimSelect(c: Component): boolean {
+  (c.parent as TrnMenu).finish();
   return true;
 }
 

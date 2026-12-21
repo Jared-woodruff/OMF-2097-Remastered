@@ -928,6 +928,7 @@
  "{name} IS ON FROM THE NEXT START": "{name} IST AB DEM NÄCHSTEN START AN",
  "{name} WINS {won}-{lost}": "{name} GEWINNT {won}-{lost}",
  "{name} WINS!": "{name} GEWINNT!",
+ "{name} could not be saved: the storage is full or blocked.": "{name} konnte nicht gespeichert werden: Der Speicher ist voll oder gesperrt.",
  "{name}'S GAME": "SPIEL VON {name}",
  "{name}: {n} OPPONENTS FROM THE {base} ON THE NEW ROBOTS.": {
   "one": "{name}: {n} GEGNER AUS DEM {base}, AUF EINEM NEUEN ROBOTER.",

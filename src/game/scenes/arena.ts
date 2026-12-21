@@ -19,7 +19,7 @@ import {
   emptyFightStats, FINISH_DESTRUCTION, gamePlayerGetPilot, gamePlayerSetPilot, PLUG_ENHANCEMENT, PLUG_FORFEIT, PLUG_KICK_OUT,
   PLUG_LOSE, PLUG_SOLD_UPGRADE, PLUG_WARNING, PLUG_WIN, PLUG_WIN_BIG, PLUG_WIN_OK, registerScene, type GameState,
 } from '../gameState';
-import { sgSave } from '../../resources/sgmanager';
+import { savePilot } from '../tournament/savePilot';
 import { pilotExitTournament } from '../tournament/chr';
 import { calculateTradeValue, calculateWinnings, sellHighestValueUpgrade } from './mechlab/harEconomy';
 import { GameObject } from '../object';
@@ -691,7 +691,7 @@ export class ArenaScene extends Scene implements ArenaLike {
         }
       }
 
-      if (p1.chr && !sgSave(p1.chr)) console.error(`Failed to save pilot ${p1.chr.pilot.name}`);
+      if (p1.chr) savePilot(p1.chr);
       if (gs.isDemoplay()) {
         gs.setNext(SceneId.VS);
       } else if (gs.matchSettings.sim) {

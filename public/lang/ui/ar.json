@@ -948,6 +948,7 @@
  "{name} IS ON FROM THE NEXT START": "{name}: يفعل عند التشغيل القادم",
  "{name} WINS {won}-{lost}": "فوز {name} {won}-{lost}",
  "{name} WINS!": "النصر حليف {name}!",
+ "{name} could not be saved: the storage is full or blocked.": "تعذر حفظ {name}: مساحة التخزين ممتلئة أو محظورة.",
  "{name}'S GAME": "لعبة {name}",
  "{name}: {n} OPPONENTS FROM THE {base} ON THE NEW ROBOTS.": {
   "zero": "{name}: {n} من خصوم {base} على الروبوتات الجديدة.",

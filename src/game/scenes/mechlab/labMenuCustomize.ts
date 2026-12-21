@@ -14,7 +14,7 @@ import type { MechlabScene } from '../mechlab';
 import { spriteButtonFromDetails, type ButtonDetails } from './buttonDetails';
 import { cFormat } from './common';
 import {
-  ARM_LEG_MULTIPLIER, ARMOR_MULTIPLIER, calculateTradeValue, HAR_PRICES, MAX_ARM_POWER, MAX_ARM_SPEED, MAX_ARMOR, MAX_LEG_POWER,
+  ARM_LEG_MULTIPLIER, ARMOR_MULTIPLIER, affordableTrades, MAX_ARM_POWER, MAX_ARM_SPEED, MAX_ARMOR, MAX_LEG_POWER,
   MAX_LEG_SPEED, MAX_STUN_RES, STUN_RES_MULTIPLIER, upgradeCost,
 } from './harEconomy';
 import { labMenuTradeCreate } from './labMenuTrade';
@@ -206,17 +206,6 @@ export function labMenuCustomizeCheckStunResistancePrice(c: SpriteButton, s: Mec
 /** lab_menu_customize_trade() */
 export function labMenuCustomizeTrade(c: SpriteButton, s: MechlabScene): void {
   (c.parent as TrnMenu).setSubmenu(labMenuTradeCreate(s));
-}
-
-/** HARs of the trade list the player can afford now (current HAR excluded). */
-function affordableTrades(pilot: Pilot): number[] {
-  const tradeValue = calculateTradeValue(pilot);
-  const trades: number[] = [];
-  for (let i = 0; i < 15; i++) {
-    if (i === pilot.harId) continue; // don't trade for the current HAR
-    if ((pilot.harTrades >>> i) & 1 && HAR_PRICES[i] < tradeValue + pilot.money) trades.push(i);
-  }
-  return trades;
 }
 
 /** lab_menu_customize_check_trade_robot() */

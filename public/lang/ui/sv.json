@@ -928,6 +928,7 @@
  "{name} IS ON FROM THE NEXT START": "{name} ÄR PÅ FRÅN NÄSTA START",
  "{name} WINS {won}-{lost}": "{name} VINNER {won}-{lost}",
  "{name} WINS!": "{name} VINNER!",
+ "{name} could not be saved: the storage is full or blocked.": "{name} kunde inte sparas: lagringen är full eller blockerad.",
  "{name}'S GAME": "SPEL HOS {name}",
  "{name}: {n} OPPONENTS FROM THE {base} ON THE NEW ROBOTS.": {
   "one": "{name}: {n} MOTSTÅNDARE FRÅN {base} PÅ DE NYA ROBOTARNA.",

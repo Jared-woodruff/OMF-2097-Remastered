@@ -923,6 +923,7 @@
  "{name} IS ON FROM THE NEXT START": "{name}将在下次启动时开启",
  "{name} WINS {won}-{lost}": "{name}以{won}-{lost}获胜",
  "{name} WINS!": "{name}获胜！",
+ "{name} could not be saved: the storage is full or blocked.": "无法保存{name}：存储空间已满或被阻止。",
  "{name}'S GAME": "{name}的游戏",
  "{name}: {n} OPPONENTS FROM THE {base} ON THE NEW ROBOTS.": {
   "other": "{name}：来自{base}的{n}名对手，驾驶新机器人。"

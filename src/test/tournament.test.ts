@@ -10,6 +10,7 @@ import { gamePlayerGetPilot, type GameState } from '../game/gameState';
 import { portraitLoad } from '../game/gui/portrait';
 import type { SpriteButton } from '../game/gui/spriteButton';
 import type { TrnMenu } from '../game/gui/trnMenu';
+import { renderedFrames } from '../game/gui/widgets';
 import { ARENA_STATE_FIGHTING, harData } from '../game/objects/har';
 import type { ArenaScene } from '../game/scenes/arena';
 import { DashboardType, type MechlabScene } from '../game/scenes/mechlab';
@@ -320,6 +321,8 @@ describe.skipIf(!hasGameData)('tournament: mechlab', () => {
 
   function openMechlab(setup?: (gs: GameState) => void): { gs: GameState; run: HeadlessRunner; sc: MechlabScene } {
     const gs = createGame(SceneId.MENU);
+    // (a new game's fights are seeded by the clock: about one in 400 goes to a pilot who only stands there)
+    gs.rand.setSeed(1234);
     setup?.(gs);
     gs.swapScene(SceneId.MECHLAB);
     const run = new HeadlessRunner(gs);
@@ -513,6 +516,25 @@ describe.skipIf(!hasGameData)('tournament: mechlab', () => {
     expect(sc.mech!.curAnimation!.id).toBe(15 + HarId.PYROS);
   });
 
+  it('offers only the robots the pilot can pay for in a trade', () => {
+    const chr0 = newTournamentChr('SAVER');
+    chr0.pilot.money = 12000;
+    chr0.pilot.harTrades = (1 << HarId.SHADOW) | (1 << HarId.THORN);
+    storage.write(sgFileName('SAVER'), chrSave(chr0));
+    settings().tournament.lastName = 'SAVER';
+    const { gs, run, sc } = openMechlab();
+    const pilot = gs.getPlayer(0).chr!.pilot;
+    const purse = pilot.money + calculateTradeValue(pilot);
+    expect(purse).toBeGreaterThan(HAR_PRICES[HarId.THORN]);
+    expect(purse).toBeLessThan(HAR_PRICES[HarId.SHADOW]);
+    clickButton(run, sc, 2); // BUY
+    waitMenuReady(run, sc);
+    clickButton(run, sc, 9); // TRADE ROBOT
+    const menu = waitMenuReady(run, sc);
+    expect(menu.objs.length).toBe(1);
+    expect(gs.getPlayer(0).pilot.harId).toBe(HarId.THORN);
+  });
+
   it('trades for one of the remaster\'s robots when their mod is on', async () => {
     await loadExtras();
     try {
@@ -596,6 +618,54 @@ describe.skipIf(!hasGameData)('tournament: mechlab', () => {
     expect(sc.popup).toBeNull();
     clickButton(run, sc, 6); // DELETE
     expect(sc.popup!.str).toBe(langGet(159));
+  });
+
+  it('keeps what a pilot bought when another one is loaded, or a new one begun and left', () => {
+    storage.write(sgFileName('FIRST'), chrSave(newTournamentChr('FIRST')));
+    storage.write(sgFileName('SECOND'), chrSave(newTournamentChr('SECOND')));
+    settings().tournament.lastName = 'FIRST';
+    const { gs, run, sc } = openMechlab();
+    const p1 = gs.getPlayer(0);
+    p1.chr!.pilot.armPower = 3;
+    clickButton(run, sc, 5); // NEW
+    expect(sc.dashtype).toBe(DashboardType.NEW_PLAYER);
+    press(run, 'Escape');
+    expect(p1.chr!.pilot.name).toBe('FIRST');
+    expect(p1.chr!.pilot.armPower).toBe(3);
+    p1.chr!.pilot.legPower = 2;
+    clickButton(run, sc, 4); // LOAD
+    waitMenuReady(run, sc);
+    press(run, 'Enter'); // SELECT
+    expect(waitFor(run, () => p1.chr!.pilot.name === 'SECOND')).toBe(true);
+    expect(sgLoadPilot('FIRST')!.pilot.legPower).toBe(2);
+  });
+
+  it('asks before a new pilot replaces a saved one with the same file name', () => {
+    storage.write(sgFileName('OLD ACE'), chrSave(newTournamentChr('OLD ACE')));
+    settings().tournament.lastName = '';
+    const { gs, run, sc } = openMechlab();
+    waitMenuReady(run, sc);
+    clickButton(run, sc, 5); // NEW
+    typeText(gs, 'old ace');
+    press(run, 'Enter');
+    expect(sc.popup!.str).toContain(langGet(221).split('%s')[0]);
+    // (the question fits its box; the keys answer it, not the name)
+    sc.popup!.layout();
+    expect(sc.popup!.rows * 8).toBeLessThanOrEqual(56);
+    typeText(gs, 'x');
+    expect(sc.nw.input!.buf).toBe('old ace');
+    // (nor does the mouse: it does not reach the menu behind the question, and a click is no answer)
+    sc.render();
+    expect(renderedFrames).toHaveLength(0);
+    expect(sc.pointer(160, 150, 'click')).toBe(true);
+    expect(sc.popup).not.toBeNull();
+    press(run, 'Escape');
+    expect(sc.popup).toBeNull();
+    expect(sc.dashtype).toBe(DashboardType.NEW_PLAYER);
+    press(run, 'Enter');
+    expect(sc.popup).not.toBeNull();
+    press(run, 'Enter');
+    expect(waitFor(run, () => sc.dashtype === DashboardType.SELECT_NEW_PIC)).toBe(true);
   });
 
   it('loads another pilot from the save games', () => {
@@ -761,7 +831,9 @@ describe.skipIf(!hasGameData)('tournament: mechlab', () => {
     press(run, 'ArrowLeft'); // rank 9
     expect(sc.dw.simRank).toBe(9);
     expect(waitFor(run, () => menu.selectedIndex === 0)).toBe(true);
-    press(run, 'Enter'); // SELECT (the reference deletes the player's save here; it is written again on leaving)
+    press(run, 'Enter'); // SELECT
+    // (the reference deletes the player's save here, until the mechlab is left)
+    expect(storage.list()).toEqual(['SIMMER.CHR']);
     expect(waitFor(run, () => gs.nextId === SceneId.VS)).toBe(true);
     expect(gs.matchSettings.sim).toBe(true);
     expect(gamePlayerGetPilot(gs.getPlayer(1))).toBe(chr.enemies[8].pilot);

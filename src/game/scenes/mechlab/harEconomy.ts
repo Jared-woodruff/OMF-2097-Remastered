@@ -212,6 +212,17 @@ export function harPrice(harId: number): number {
   return HAR_PRICES[harId] ?? 0;
 }
 
+/** HARs of the trade list the player can afford now (current HAR excluded). */
+export function affordableTrades(pilot: Pilot): number[] {
+  const tradeValue = calculateTradeValue(pilot);
+  const trades: number[] = [];
+  for (let i = 0; i < 15; i++) {
+    if (i === pilot.harId) continue; // don't trade for the current HAR
+    if ((pilot.harTrades >>> i) & 1 && HAR_PRICES[i] < tradeValue + pilot.money) trades.push(i);
+  }
+  return trades;
+}
+
 /** fight_stats.sold buffer size (fight_stats.h). */
 export const SOLD_BUF_SIZE = 24;
 

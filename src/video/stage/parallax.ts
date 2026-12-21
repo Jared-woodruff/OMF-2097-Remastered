@@ -198,18 +198,24 @@ void main() {
   o_color = vec4(vec3(0.95, 0.97, 1.0) * acc * u_bright, 0.0);
 }`;
 
-function compile(gl: WebGL2RenderingContext, vs: string, fs: string, name: string): WebGLProgram {
+/** Starts a program (the graphics driver works on it meanwhile; `check` waits for it). */
+function compile(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
   const p = gl.createProgram()!;
   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`${name}: ${gl.getShaderInfoLog(s)}`);
     gl.attachShader(p, s);
   }
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${name}: ${gl.getProgramInfoLog(p)}`);
   return p;
+}
+
+/** Throws the driver's words when it refused the program. */
+function check(gl: WebGL2RenderingContext, p: WebGLProgram, name: string): void {
+  if (gl.getProgramParameter(p, gl.LINK_STATUS)) return;
+  const log = (gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s) ?? '').join('');
+  throw new Error(`${name}: ${gl.getProgramInfoLog(p)} ${log}`);
 }
 
 class Prog {
@@ -250,6 +256,7 @@ export class MenuScene implements Backdrop {
   private beamProg: Prog | null = null;
   private glareProg: Prog | null = null;
   private vao: WebGLVertexArrayObject | null = null;
+  private checked = false;
   /** How bright the scene shows (1 = as painted): screens that darken the picture's palette darken it. */
   brightness = 1;
   private time = 0;
@@ -303,13 +310,24 @@ export class MenuScene implements Backdrop {
     this.lean = [this.lean[0] + (this.leanTarget[0] - this.lean[0]) * k, this.lean[1] + (this.leanTarget[1] - this.lean[1]) * k];
   }
 
-  private ensureGl(gl: WebGL2RenderingContext): void {
+  /** Starts the programs ahead of the first frame (nothing waits for them until then). */
+  prepare(gl: WebGL2RenderingContext): void {
     if (this.gl === gl && this.layerProg) return;
     this.gl = gl;
-    this.layerProg = new Prog(gl, compile(gl, QUAD_VS, LAYER_FS, 'menu-layer'));
-    this.beamProg = new Prog(gl, compile(gl, FULL_VS, BEAM_FS, 'menu-beams'));
-    this.glareProg = new Prog(gl, compile(gl, FULL_VS, GLARE_FS, 'menu-glare'));
+    this.checked = false;
+    this.layerProg = new Prog(gl, compile(gl, QUAD_VS, LAYER_FS));
+    this.beamProg = new Prog(gl, compile(gl, FULL_VS, BEAM_FS));
+    this.glareProg = new Prog(gl, compile(gl, FULL_VS, GLARE_FS));
     this.vao = gl.createVertexArray();
+  }
+
+  private ensureGl(gl: WebGL2RenderingContext): void {
+    this.prepare(gl);
+    if (this.checked) return;
+    check(gl, this.layerProg!.prog, 'menu-layer');
+    check(gl, this.beamProg!.prog, 'menu-beams');
+    check(gl, this.glareProg!.prog, 'menu-glare');
+    this.checked = true;
   }
 
   private texture(gl: WebGL2RenderingContext, l: Layer): WebGLTexture | null {

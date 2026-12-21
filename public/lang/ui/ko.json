@@ -923,6 +923,7 @@
  "{name} IS ON FROM THE NEXT START": "{name}: 다음 실행부터 켬",
  "{name} WINS {won}-{lost}": "{name} 승리 {won}-{lost}",
  "{name} WINS!": "{name} 승리!",
+ "{name} could not be saved: the storage is full or blocked.": "{name}을(를) 저장할 수 없습니다: 저장 공간이 가득 찼거나 차단되었습니다.",
  "{name}'S GAME": "{name}의 게임",
  "{name}: {n} OPPONENTS FROM THE {base} ON THE NEW ROBOTS.": {
   "other": "{name}: {base}의 상대 {n}명, 모두 새 로봇에 탑승."

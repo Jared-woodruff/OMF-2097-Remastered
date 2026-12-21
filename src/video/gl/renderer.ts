@@ -12,7 +12,7 @@ import { HD_ASSET_FS, HD_ASSET_VS, HD_BGART_FS, HD_WIDE_INDEX_FS } from '../hd/a
 import { HUD_BAR_FS, HUD_BAR_VS } from '../hd/hudShaders';
 import { IndexAtlas, type AtlasRect } from './atlas';
 import { distanceFieldOf, GLYPH_MARGIN, GLYPH_RANGE, GLYPH_TEXELS, type GlyphAtlas } from '../hd/typeface';
-import { createTexture, FULLSCREEN_VS, Program, RenderTarget } from './glutil';
+import { createTexture, FULLSCREEN_VS, Program, programsDone, RenderTarget } from './glutil';
 import type { Backdrop } from '../stage/backdrop';
 import { arenaGeometry, type ArenaGeometry } from '../hd/geometry';
 
@@ -273,7 +273,9 @@ export class GLRenderer {
   /** Integrated / mobile / software GPU (by renderer string). */
   readonly isLowEndGpu: boolean;
   /** Why the remastered look cannot run (a shader this graphics driver refuses), else null: the classic look is drawn. */
-  readonly hdError: string | null = null;
+  hdError: string | null = null;
+  /** The remastered look's programs, until ready() has checked them. */
+  private hdPrograms: Program[] = [];
   tuning: HdTuning = { spriteSigma: 0.09, bgSigma: 0.14, spriteDiff: 3, bgDiff: 3 };
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -283,7 +285,8 @@ export class GLRenderer {
     this.spriteProg = new Program(gl, SPRITE_VS, SPRITE_FS, 'sprite');
     this.resolveProg = new Program(gl, FULLSCREEN_VS, RESOLVE_FS, 'resolve');
     this.presentProg = new Program(gl, FULLSCREEN_VS, PRESENT_FS, 'present');
-    // The remastered look's programs: a graphics driver that refuses one leaves the game in the classic look (hdError).
+    // The remastered look's programs: a graphics driver that refuses one leaves the game in the classic look (hdError);
+    // ready() finds out, once the driver has compiled them.
     try {
       this.hdSpriteProg = new Program(gl, HD_SPRITE_VS, HD_SPRITE_FS, 'hdSprite');
       this.hdBgCacheProg = new Program(gl, HD_SPRITE_VS, HD_BGCACHE_FS, 'hdBgCache');
@@ -307,9 +310,13 @@ export class GLRenderer {
       this.camProg = new Program(gl, FULLSCREEN_VS, CAMERA_FS, 'camera');
       this.frostProg = new Program(gl, FULLSCREEN_VS, FROST_FS, 'frost');
       this.fxPasses = new FxPasses(gl);
+      this.hdPrograms = [
+        this.hdSpriteProg, this.hdBgCacheProg, this.hdShadowRatioProg, this.hdBgProg, this.hdBrightProg, this.hdBlurProg, this.hdPostProg,
+        this.hdDownProg, this.hdUpProg, this.hdGlowAddProg, this.deltaProg, this.hdDeltaProg, this.hdAmbientProg, this.hdAssetProg,
+        this.hdBgArtProg, this.hdWideIndexProg, this.stillTakeProg, this.stillDrawProg, this.hudBarProg, this.camProg, this.frostProg, ...this.fxPasses.programs,
+      ];
     } catch (err) {
-      this.hdError = err instanceof Error ? err.message : String(err);
-      console.error('[renderer] the remastered look cannot run on this graphics driver:', err);
+      this.refuseHd(err);
     }
     this.atlas = new IndexAtlas(gl, 4096);
     this.paletteTex = createTexture(gl, 256, 1, { internalFormat: gl.RGBA8, format: gl.RGBA, type: gl.UNSIGNED_BYTE });
@@ -366,6 +373,27 @@ export class GLRenderer {
     // (vangogh: the Steam Deck's, whose screen is 1280 x 800: four times the game's)
     this.isLowEndGpu = appleTouch || /intel|mali|adreno|powervr|llvmpipe|swiftshader|basic render|vangogh/i.test(gpu);
     if (this.isLowEndGpu) this.hdMaxScale = 4;
+  }
+
+  private refuseHd(err: unknown): void {
+    this.hdError = err instanceof Error ? err.message : String(err);
+    console.error('[renderer] the remastered look cannot run on this graphics driver:', err);
+  }
+
+  /**
+   * Resolves once the shader programs are ready to draw with (before the first frame): the driver compiles them side by
+   * side meanwhile, and the page goes on. Rejects when even the classic look's are refused.
+   */
+  async ready(): Promise<void> {
+    const classic = [this.spriteProg, this.resolveProg, this.presentProg];
+    await programsDone(this.gl, [...classic, ...this.hdPrograms]);
+    for (const p of classic) p.check();
+    try {
+      for (const p of this.hdPrograms) p.check();
+    } catch (err) {
+      this.refuseHd(err);
+    }
+    this.hdPrograms = [];
   }
 
   /** Reads back finished GPU timings and adapts the remastered render scale (keeps GPU time near 4..9 ms). */

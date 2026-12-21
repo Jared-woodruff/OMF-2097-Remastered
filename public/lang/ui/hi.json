@@ -928,6 +928,7 @@
  "{name} IS ON FROM THE NEXT START": "{name} अगली बार से चालू होगा",
  "{name} WINS {won}-{lost}": "{name} की जीत {won}-{lost}",
  "{name} WINS!": "{name} की जीत!",
+ "{name} could not be saved: the storage is full or blocked.": "{name} सेव नहीं हो सका: स्टोरेज भरा है या ब्लॉक है।",
  "{name}'S GAME": "{name} का गेम",
  "{name}: {n} OPPONENTS FROM THE {base} ON THE NEW ROBOTS.": {
   "one": "{name}: {base} का {n} विरोधी, नए रोबोट पर।",

@@ -176,6 +176,7 @@ export class WorkshopPage extends Page {
 
   private async importFiles(): Promise<void> {
     const files = await pickFiles('.omfbot,.json');
+    this.confirmDelete = false;
     let n = 0;
     for (const f of files) {
       try {
@@ -262,7 +263,10 @@ export class WorkshopPage extends Page {
       const i = Math.floor((y - 40) / 13);
       if (i >= 0 && i < WORKSHOP_SLOTS && x > 20 && x < 300) {
         if (i === this.sel) this.open(i);
-        else this.sel = i;
+        else {
+          this.sel = i;
+          this.confirmDelete = false;
+        }
         return true;
       }
       return false;

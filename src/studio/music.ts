@@ -7,6 +7,8 @@ import { h } from './dom';
 
 let ready: Promise<boolean> | null = null;
 let playing: string | null = null;
+/** Bumped by every song asked for and every stop: a song still waiting for the sound to start gives way. */
+let asked = 0;
 /** Buttons showing what plays (drawn again when it changes). */
 const shown = new Set<() => void>();
 
@@ -15,11 +17,12 @@ export const songPlaying = (): string | null => playing;
 
 /** Plays one of the game's songs ("ARENA2.PSM"), instead of the one playing. */
 export async function playSong(name: string): Promise<void> {
+  const mine = ++asked;
   if (!ready) {
     audio.setMyMusicMode('off');
     ready = audio.init(soundBank(), (n) => getFile(n)).then(() => true, () => false);
   }
-  if (!(await ready)) return;
+  if (!(await ready) || mine !== asked) return;
   audio.resume();
   audio.stopMusic();
   audio.playMusic(name);
@@ -29,6 +32,7 @@ export async function playSong(name: string): Promise<void> {
 
 /** Stops the song playing, if any (leaving the arena, testing the mod). */
 export function stopSong(): void {
+  asked++;
   if (!playing) return;
   audio.stopMusic();
   playing = null;

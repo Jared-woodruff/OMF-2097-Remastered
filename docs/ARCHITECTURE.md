@@ -164,6 +164,11 @@ pixels in one of two ways, switchable at any time (F2, pause menu, OPTIONS › G
   image with artwork point back to it (`Surface.hdSource`: a region, turned grey, or mirrored like the VS screen's
   backdrop). The VS screen's robot pictures carry pieces of the holding bay around them; `Surface.hdOwnColors` shows
   their artwork only where the pixels are in the robot's own colors (below 0x30), over the HD holding bay.
+- **The start** (`main.ts`): the renderer is made as soon as the game data begins to load, and the graphics driver compiles
+  the shader programs side by side meanwhile. A `Program` (`gl/glutil.ts`) is only handed over when it is made: asking for
+  its result waits for the driver, so `GLRenderer.ready()` asks once all of them are done, without holding up the page. A
+  driver that refuses one of the remastered look's leaves the game in the classic look (`hdError`). Code with programs of
+  its own calls `check()` on them, after making them all (`stageGl.ts`).
 
 
 ## Menus, text and input additions

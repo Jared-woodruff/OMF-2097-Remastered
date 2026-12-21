@@ -9,7 +9,7 @@ import type { Component } from '../../gui/widgets';
 import type { MechlabScene } from '../mechlab';
 import { spriteButtonFromDetails, type ButtonDetails } from './buttonDetails';
 import { cFormat } from './common';
-import { calculateTradeValue, harPrice } from './harEconomy';
+import { affordableTrades, calculateTradeValue, harPrice } from './harEconomy';
 import { labMenuConfirmCreate } from './labMenuConfirm';
 import { mechButton } from '../../../gen/mechlabModel';
 import { RSprite } from '../../../resources/animation';
@@ -57,7 +57,7 @@ export function cancelTrade(c: Component, s: MechlabScene): boolean {
 export function labMenuTrade(c: SpriteButton, s: MechlabScene): void {
   const p1 = s.gs.getPlayer(0);
   const chr = p1.chr!;
-  let tmp = ''; // (uninitialized in the reference when the trade is not affordable)
+  let tmp = ''; // (uninitialized in the reference when the trade is not affordable: not offered here)
   const tradeValue = calculateTradeValue(chr.pilot);
   const harValue = harPrice(p1.pilot.harId);
   if (tradeValue === harValue) {
@@ -108,6 +108,8 @@ export function labMenuTradeCreate(s: MechlabScene): TrnMenu {
   pilot.armor = 0;
   pilot.stunResistance = 0;
   gamePlayerSetPilot(p1, pilot);
+  // (deviation: the reference shows every robot offered, and lets one be taken that the pilot cannot pay for)
+  const trades = affordableTrades(p1.chr!.pilot);
 
   let x = 24;
   const y = 148;
@@ -116,7 +118,7 @@ export function labMenuTradeCreate(s: MechlabScene): TrnMenu {
 
   // Init GUI buttons with locations from the "select" button sprites (the remaster's robots bring their own)
   for (let i = 0; i < 15; i++) {
-    if (i === pilot.harId || ((pilot.harTrades >>> i) & 1) === 0) continue;
+    if (!trades.includes(i)) continue;
     const original = i < mainButtons.spriteCount() ? mainButtons.getSprite(i) : null;
     const extra = original ? null : mechButton(i, mainButtons.getSprite(0)?.surface ?? null, s.bk.palettes[0] ?? null);
     const buttonSprite = original ?? (extra ? new RSprite(i, 2, 2, extra) : null);

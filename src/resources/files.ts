@@ -64,6 +64,7 @@ export async function preloadAll(onProgress?: (loaded: number, total: number) =>
   }
   const total = manifest.files.reduce((a, f) => a + f.size, 0);
   let loaded = 0;
+  onProgress?.(0, total);
   await Promise.all(
     manifest.files.map(async (f) => {
       await loadFile(f.name);

@@ -475,16 +475,21 @@ describe.skipIf(!hasGameData)('HD pictures of mods', () => {
   const picture = (w: number, h: number) => encodePng(w, h, new Uint8Array(w * h * 4).fill(200));
   const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
 
+  /** The sample package's files (building it takes a second: once for all of these tests). */
+  let packed: Promise<Uint8Array> | null = null;
+  const sampleBytes = () => (packed ??= (async () => writeModPackage(await buildSampleMod(await extrasPackage())))());
+  const sampleFiles = async () => unzip(await sampleBytes());
+
   /** The sample package as files, with a robot's hd.json and pictures. */
   async function withRobotHd(hd: unknown, pictures: [string, Uint8Array][]): Promise<Uint8Array> {
-    const files = await unzip(await writeModPackage(await buildSampleMod(await extrasPackage())));
+    const files = await sampleFiles();
     files.set('robots/sentinel/hd.json', json(hd));
     for (const [f, data] of pictures) files.set(`robots/sentinel/${f}`, data);
     return zip(files);
   }
 
   it('go with the sprites they were made for, in their shape', async () => {
-    const sample = await buildSampleMod(await extrasPackage());
+    const sample = await readModPackage(await sampleBytes());
     const idle = parseAF(sample.robots[0].af).moves[11]!.animation.sprites[0];
     const nw = idle.width + 2 * HD_PAD, nh = idle.height + 2 * HD_PAD;
     const good = await picture(nw * HD_SCALE.x, nh * HD_SCALE.y);
@@ -502,7 +507,7 @@ describe.skipIf(!hasGameData)('HD pictures of mods', () => {
     // Written and read again, as it was.
     const back = await readModPackage(await writeModPackage(pkg));
     expect(back.robots[0].hd!.info).toEqual(hd.info);
-    expect(Array.from(back.robots[0].hd!.files.get('hd/idle-a.png')!)).toEqual(Array.from(good));
+    expect(Buffer.compare(back.robots[0].hd!.files.get('hd/idle-a.png')!, good)).toBe(0);
     // Any size of that shape, but not another shape, a missing picture or a sprite the robot does not have.
     await expect(readModPackage(await withRobotHd({ sprites: [{ anim: 11, sprite: 0, file: 'hd/a.png' }] },
       [['hd/a.png', await picture(nw * HD_SCALE.x * 2, nh * HD_SCALE.y * 2)]]))).resolves.toBeTruthy();
@@ -529,7 +534,7 @@ describe.skipIf(!hasGameData)('HD pictures of mods', () => {
   });
 
   it('of an arena\'s background have its whole shape, with its widescreen sides', async () => {
-    const files = await unzip(await writeModPackage(await buildSampleMod(await extrasPackage())));
+    const files = await sampleFiles();
     files.set('arenas/dusk-rooftop/hd.json', json({ background: 'hd/background.webp' }));
     // (the sample's arena has widescreen sides: 576 x 200 at 5 x 6, here at half the remaster's resolution)
     const bg = await picture(1440, 600);
@@ -544,7 +549,7 @@ describe.skipIf(!hasGameData)('HD pictures of mods', () => {
   });
 
   it('of an arena\'s background come with its geometry map, which OMF Studio keeps while the background stays', async () => {
-    const files = await unzip(await writeModPackage(await buildSampleMod(await extrasPackage())));
+    const files = await sampleFiles();
     const bg = await picture(1440, 600);
     files.set('arenas/dusk-rooftop/hd/background.png', bg);
     files.set('arenas/dusk-rooftop/hd/geometry.png', await picture(1440, 600));

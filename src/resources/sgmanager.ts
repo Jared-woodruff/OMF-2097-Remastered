@@ -164,6 +164,11 @@ export function sgCount(): number {
   return scanSaves().length;
 }
 
+/** Whether a pilot is saved under the file name this pilot's name gives ("A B" and "A_B" share one). */
+export function sgExists(pilotName: string): boolean {
+  return scanSaves().includes(sgFileName(pilotName));
+}
+
 /** Whether a saved pilot is in the tournament of that file (read without loading the saves). */
 export function sgEnrolledIn(trnFile: string): boolean {
   const want = trnFile.toUpperCase();

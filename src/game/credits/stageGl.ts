@@ -214,6 +214,7 @@ export class StageGl {
     this.poolProg = new Program(gl, RECT_VS, POOL_FS, 'creditsPool');
     this.dawnProg = new Program(gl, RECT_VS, DAWN_FS, 'creditsDawn');
     this.shadeProg = new Program(gl, RECT_VS, SHADE_FS, 'creditsShade');
+    for (const p of [this.pictureProg, this.pointProg, this.beamProg, this.poolProg, this.dawnProg, this.shadeProg]) p.check();
     this.rectVao = gl.createVertexArray()!;
     this.pointVao = gl.createVertexArray()!;
     this.pointBuffer = gl.createBuffer()!;

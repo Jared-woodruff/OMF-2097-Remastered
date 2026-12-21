@@ -105,6 +105,8 @@ export function showImportScreen(): Promise<Map<string, Uint8Array>> {
       status.textContent = text;
       status.classList.toggle('error', error);
     };
+    const failed = (err: unknown) => setStatus(err instanceof GameDataError ? err.message
+      : tr('Could not read the files: {error}', { error: String((err as Error)?.message ?? err) }), true);
     const handle = async (files: File[]) => {
       if (busy || files.length === 0) return;
       busy = true;
@@ -122,15 +124,21 @@ export function showImportScreen(): Promise<Map<string, Uint8Array>> {
         style.remove();
         resolve(found);
       } catch (err) {
-        setStatus(err instanceof GameDataError ? err.message : tr('Could not read the files: {error}', { error: String((err as Error)?.message ?? err) }), true);
+        failed(err);
       } finally {
         busy = false;
       }
     };
     root.querySelector('[data-pick="file"]')!.addEventListener('click', () => fileInput.click());
     root.querySelector('[data-pick="folder"]')!.addEventListener('click', () => dirInput.click());
-    fileInput.addEventListener('change', () => void handle(Array.from(fileInput.files ?? [])));
-    dirInput.addEventListener('change', () => void handle(Array.from(dirInput.files ?? [])));
+    for (const input of [fileInput, dirInput]) {
+      input.addEventListener('change', () => {
+        const files = Array.from(input.files ?? []);
+        // (the same choice again, after an error, is a change too)
+        input.value = '';
+        void handle(files);
+      });
+    }
     const stop = (e: Event) => {
       e.preventDefault();
       e.stopPropagation();
@@ -147,7 +155,7 @@ export function showImportScreen(): Promise<Map<string, Uint8Array>> {
       stop(e);
       drop.classList.remove('over');
       const dt = (e as DragEvent).dataTransfer;
-      if (dt) void filesFromDrop(dt).then(handle);
+      if (dt) void filesFromDrop(dt).then(handle, failed);
     });
     (root.querySelector('[data-pick="file"]') as HTMLButtonElement).focus();
   });

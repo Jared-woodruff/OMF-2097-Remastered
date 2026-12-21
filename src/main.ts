@@ -180,9 +180,21 @@ async function main(): Promise<void> {
   window.addEventListener('focus', () => void loadKeyboardLayout());
   await setLanguage(new URLSearchParams(location.search).get('lang') ?? settings().language).catch(() => undefined);
   startBootTips(boot);
+  // The graphics card's side starts once there is game data: it compiles the shaders and the artwork's index loads
+  // while the data does. (Not under the import screen: a phone that puts the browser away while the player looks for
+  // the files takes the graphics with it, and the page would start again under them.)
+  let graphics: { renderer: GLRenderer; artIndex: Promise<unknown> } | null = null;
+  const startGraphics = () => {
+    if (graphics) return graphics;
+    const r = new GLRenderer(canvas);
+    // HD artwork (optional: only if the imported bundles are installed), and the arenas' geometry maps (parallax and
+    // lighting by their shape; see video/hd/geometry.ts).
+    return (graphics = { renderer: r, artIndex: Promise.all([hdAssets.init(r.gl, 'hd/'), arenaGeometry.init(r.gl, 'hd/')]) });
+  };
   // The original game data: from the server (npm run extract, the desktop app), else imported earlier in this
   // browser, else the player provides it now (web version).
   const fromServer = await preloadAll((loaded, total) => {
+    startGraphics();
     bootStatus(tr('LOADING GAME DATA'), (loaded / total) * 0.8);
   });
   if (!fromServer && !(await loadStoredGameFiles())) {
@@ -191,6 +203,7 @@ async function main(): Promise<void> {
     boot.style.display = '';
     bootStatus(tr('LOADING GAME DATA'), 0.8);
   }
+  const { renderer, artIndex } = startGraphics();
   // The mods that are on: their robots, arenas and pilots join the game (src/mods): the ones that come with the game
   // (the remaster's new robots and arenas) and the installed ones; ?modtest: OMF Studio's test fight, with the project
   // it is testing (and the new robots and arenas when it names them).
@@ -202,11 +215,8 @@ async function main(): Promise<void> {
   setOriginalTextsLoader(loadOriginalTexts);
   initInput();
   bootStatus(tr('STARTING THE RENDERER'), 0.86);
-  const renderer = new GLRenderer(canvas);
-  // HD artwork (optional: only if the imported bundles are installed).
-  await hdAssets.init(renderer.gl, 'hd/');
-  // The arenas' geometry maps (parallax and lighting by their shape; see video/hd/geometry.ts).
-  await arenaGeometry.init(renderer.gl, 'hd/');
+  await renderer.ready();
+  await artIndex;
   // Integrated / mobile GPUs load the artwork at half resolution (a quarter of the memory).
   if (renderer.isLowEndGpu) hdAssets.textureScale = 0.5;
   hdAssets.enabled = settings().video.hdArtwork;
@@ -379,7 +389,10 @@ async function main(): Promise<void> {
   wantGenerated();
   // The first screen waits (briefly) for its artwork so it does not pop in.
   bootStatus(tr('LOADING ARTWORK'), 0.9);
-  if (renderer.options.mode === 'remastered') menuScene.load(MENU_LAYERS);
+  if (renderer.options.mode === 'remastered') {
+    menuScene.load(MENU_LAYERS);
+    menuScene.prepare(renderer.gl);
+  }
   await hdAssets.whenReady(artworkFor(), 4000);
   // (a mod's pictures too: Studio's tests start in a fight)
   for (const end = performance.now() + 4000; modArt.loading && performance.now() < end;) await new Promise((r) => setTimeout(r, 30));

@@ -346,6 +346,9 @@ export class MoveEditor {
     for (const s of this.robot.af.moves[id]?.animation.sprites ?? []) detach(anims, s);
     this.robot.af.moves[id] = null;
     delete this.robot.info.moves[id];
+    // (the computer's tactics too: a move that is gone has no row there to untick)
+    const ai = this.robot.info.ai;
+    for (const kind of ['projectile', 'charge', 'push'] as const) ai[kind] = ai[kind].filter((x) => x !== id);
     this.app.changed(true);
     this.load(id);
   }

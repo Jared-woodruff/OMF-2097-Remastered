@@ -1,31 +1,42 @@
 // Small WebGL2 helpers.
 
-export function compileShader(gl: WebGL2RenderingContext, type: number, src: string, name: string): WebGLShader {
-  const sh = gl.createShader(type)!;
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(sh);
-    gl.deleteShader(sh);
-    throw new Error(`Shader ${name} failed to compile:\n${log}`);
-  }
-  return sh;
-}
+/** KHR_parallel_shader_compile: whether the driver is done with a program (asking does not wait for it). */
+const COMPLETION_STATUS_KHR = 0x91b1;
 
+/**
+ * A shader program. The constructor only hands it to the graphics driver, which compiles several at the same time;
+ * asking for one's result waits for it, so programs made together are made first and checked afterwards (check(),
+ * programsDone()).
+ */
 export class Program {
   readonly prog: WebGLProgram;
   private uniforms = new Map<string, WebGLUniformLocation | null>();
+  private shaders: { sh: WebGLShader; name: string }[] = [];
 
-  constructor(readonly gl: WebGL2RenderingContext, vs: string, fs: string, name: string, attribs: string[] = []) {
+  constructor(readonly gl: WebGL2RenderingContext, vs: string, fs: string, private readonly name: string) {
     const p = gl.createProgram()!;
-    gl.attachShader(p, compileShader(gl, gl.VERTEX_SHADER, vs, `${name}.vert`));
-    gl.attachShader(p, compileShader(gl, gl.FRAGMENT_SHADER, fs, `${name}.frag`));
-    attribs.forEach((a, i) => gl.bindAttribLocation(p, i, a));
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-      throw new Error(`Program ${name} failed to link:\n${gl.getProgramInfoLog(p)}`);
+    for (const [type, src, kind] of [[gl.VERTEX_SHADER, vs, 'vert'], [gl.FRAGMENT_SHADER, fs, 'frag']] as const) {
+      const sh = gl.createShader(type)!;
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      gl.attachShader(p, sh);
+      this.shaders.push({ sh, name: `${name}.${kind}` });
     }
+    gl.linkProgram(p);
     this.prog = p;
+  }
+
+  /** Throws when the driver refused the program (waits for the driver if it is still at it). */
+  check(): void {
+    const gl = this.gl;
+    for (const { sh, name } of this.shaders) {
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(`Shader ${name} failed to compile:\n${gl.getShaderInfoLog(sh)}`);
+    }
+    if (!gl.getProgramParameter(this.prog, gl.LINK_STATUS)) {
+      throw new Error(`Program ${this.name} failed to link:\n${gl.getProgramInfoLog(this.prog)}`);
+    }
+    for (const { sh } of this.shaders) gl.deleteShader(sh);
+    this.shaders = [];
   }
 
   use(): void {
@@ -51,6 +62,14 @@ export class Program {
   }
   f4(name: string, a: number, b: number, c: number, d: number): void {
     this.gl.uniform4f(this.loc(name), a, b, c, d);
+  }
+}
+
+/** Resolves once the driver is done with these programs, without holding up the page (at once where it cannot tell). */
+export async function programsDone(gl: WebGL2RenderingContext, programs: Program[]): Promise<void> {
+  if (!gl.getExtension('KHR_parallel_shader_compile')) return;
+  for (const p of programs) {
+    while (!gl.isContextLost() && !gl.getProgramParameter(p.prog, COMPLETION_STATUS_KHR)) await new Promise((r) => setTimeout(r, 8));
   }
 }
 
