@@ -32,16 +32,20 @@ function mainmenuQuit(s: MainMenuScene): void {
   s.gs.setNext(SceneId.CREDITS);
 }
 
-/** mainmenu_1v1(): player 1 against the computer. */
-function mainmenu1v1(s: MainMenuScene): void {
-  const gs = s.gs;
+/** Sets the one-player game up (mainmenu_1v1()): player 1 against the computer. Robot select comes next. */
+export function setupOnePlayer(gs: GameState): void {
   setupPlayerInput(gs, 0);
   gs.getPlayer(0).score.setDifficulty(settings().gameplay.difficulty);
   gs.getPlayer(1).score.setDifficulty(settings().gameplay.difficulty);
   gs.setupAi(1);
   gs.matchSettingsReset();
   gs.getPlayer(0).pilot.name = '';
-  gs.setNext(SceneId.MELEE);
+}
+
+/** mainmenu_1v1(): player 1 against the computer. */
+function mainmenu1v1(s: MainMenuScene): void {
+  setupOnePlayer(s.gs);
+  s.gs.setNext(SceneId.MELEE);
 }
 
 /** mainmenu_1v2(): two human players (MULTIPLAYER > LOCAL). */

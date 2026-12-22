@@ -1,4 +1,7 @@
-<p align="center"><img src="media/doc-building.jpg" alt="Building OMF 2097 Remastered" width="100%"></p>
+<p align="center"><a href="../README.md#under-the-hood"><picture><source media="(prefers-color-scheme: light)" srcset="media/1994/doc-building.svg"><img src="media/doc-building.svg" alt="Building" width="838"></picture></a></p>
+<p align="center"><a href="../README.md">README</a>&nbsp;&nbsp;·&nbsp; <a href="ROBOTS.md">The&nbsp;robots</a>&nbsp;&nbsp;·&nbsp; <a href="MODDING.md">Modding</a>&nbsp;&nbsp;·&nbsp; <b>Building</b>&nbsp;&nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a>&nbsp;&nbsp;·&nbsp; <a href="BLENDER_SPRITES.md">Blender&nbsp;sprites</a>&nbsp;&nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contributing</a>&nbsp;&nbsp;·&nbsp; <a href="../NOTICE.md">Notice</a></p>
+
+# Building the remaster
 
 ## Prerequisites
 
@@ -219,16 +222,28 @@ from the game (`.captures/trailer2`), so `manual:images` only runs when they cha
 
 ### The GitHub pages' pictures
 
-The README's hero, buttons, section banners and footer, the docs' headers and the repository's social preview
-(`docs/media`, committed) are HTML in the style of the game's menus (the blue grid panels in their bright blue frames,
-the green and gold Orbitron, the painted main menu), made by `tools/github/build.mjs` from the game's own pictures and
-shot by Microsoft Edge in headless mode (Windows):
+The pictures of the README and of the pages in `docs/` come in two looks, as the game does: GitHub's dark theme shows
+`docs/media` (remastered), its light theme `docs/media/1994` (the original's pixels, fonts and 256 colors), and phones
+get shapes of their own (`…-phone`). `tools/github` makes them from the repository's own files: the 1994 data, the HD
+artwork and the mod with the new robots and arenas. Most are SVG pictures with the robots' own animations in them.
 
 ```sh
-npm run github                        # every picture
-npm run github -- hero banner-build   # only those (their file names)
+npm run github                        # every picture, and docs/ROBOTS.md
+npm run github -- hero round-play     # only those (their file names), or a group: tile, round, robot, pilot, card, doc...
+npm run github -- --robots            # only docs/ROBOTS.md (it is written by robots.mjs: edit that)
+npm run github -- --facts             # reads the 1994 data anew (after a change to how it is read)
 npm run github -- --out some/folder   # somewhere else, to compare first
 ```
+
+What they say, and which robot stands in which arena, is in `tools/github/content.mjs`. The remastered lettering is
+drawn by Microsoft Edge in headless mode (Windows), the rest by Python 3 with Pillow and NumPy (and PyMuPDF, for the
+manual's picture). The cards, the F2 comparison, the effects and the README's own little fight show footage of the game
+that is not in the repository (`.captures/readme4`): where it is missing, those pictures stay as they are. All
+of them take about two minutes, three the first time: the pieces they are put together from stay in the temp folder
+(`omf-github`), and are made anew when the artwork changes.
+
+The README itself is written by hand. Its links open folded parts through `#user-content-<id>`: with the id alone,
+GitHub scrolls to a closed fold.
 
 The social preview (`docs/media/social-preview.jpg`, 1280 × 640) is set in the repository's settings (General ›
 Social preview): GitHub has no other way to set it.

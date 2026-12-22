@@ -1,4 +1,7 @@
-<p align="center"><img src="media/doc-modding.jpg" alt="Mods and OMF Studio" width="100%"></p>
+<p align="center"><a href="../README.md#mods"><picture><source media="(prefers-color-scheme: light)" srcset="media/1994/doc-modding.svg"><img src="media/doc-modding.svg" alt="Modding" width="838"></picture></a></p>
+<p align="center"><a href="../README.md">README</a>&nbsp;&nbsp;·&nbsp; <a href="ROBOTS.md">The&nbsp;robots</a>&nbsp;&nbsp;·&nbsp; <b>Modding</b>&nbsp;&nbsp;·&nbsp; <a href="BUILDING.md">Building</a>&nbsp;&nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a>&nbsp;&nbsp;·&nbsp; <a href="BLENDER_SPRITES.md">Blender&nbsp;sprites</a>&nbsp;&nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contributing</a>&nbsp;&nbsp;·&nbsp; <a href="../NOTICE.md">Notice</a></p>
+
+# Mods and OMF Studio
 
 Mods add robots, arenas and pilots to One Must Fall 2097 Remastered. They are made with **OMF Studio**, the game's
 modding tool, and shared as `.omfmod` files. A mod's content plays like the game's own: every animation, move and hit
