@@ -1,3 +1,6 @@
+<p align="center"><a href="../README.md#new-challengers"><picture><source media="(prefers-color-scheme: light)" srcset="media/1994/doc-blender.svg"><img src="media/doc-blender.svg" alt="Blender sprites" width="838"></picture></a></p>
+<p align="center"><a href="../README.md">README</a>&nbsp;&nbsp;·&nbsp; <a href="ROBOTS.md">The&nbsp;robots</a>&nbsp;&nbsp;·&nbsp; <a href="MODDING.md">Modding</a>&nbsp;&nbsp;·&nbsp; <a href="BUILDING.md">Building</a>&nbsp;&nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a>&nbsp;&nbsp;·&nbsp; <b>Blender&nbsp;sprites</b>&nbsp;&nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contributing</a>&nbsp;&nbsp;·&nbsp; <a href="../NOTICE.md">Notice</a></p>
+
 # Blender sprites: the new robots' HD frames rendered from their 3D models
 
 The new robots' HD frames used to be painted one by one by an image model, so the same part came out differently

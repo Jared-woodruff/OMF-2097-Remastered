@@ -1,4 +1,7 @@
-<p align="center"><img src="docs/media/doc-contributing.jpg" alt="Contributing" width="100%"></p>
+<p align="center"><a href="README.md#under-the-hood"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/1994/doc-contributing.svg"><img src="docs/media/doc-contributing.svg" alt="Contributing" width="838"></picture></a></p>
+<p align="center"><a href="README.md">README</a>&nbsp;&nbsp;·&nbsp; <a href="docs/ROBOTS.md">The&nbsp;robots</a>&nbsp;&nbsp;·&nbsp; <a href="docs/MODDING.md">Modding</a>&nbsp;&nbsp;·&nbsp; <a href="docs/BUILDING.md">Building</a>&nbsp;&nbsp;·&nbsp; <a href="docs/ARCHITECTURE.md">Architecture</a>&nbsp;&nbsp;·&nbsp; <a href="docs/BLENDER_SPRITES.md">Blender&nbsp;sprites</a>&nbsp;&nbsp;·&nbsp; <b>Contributing</b>&nbsp;&nbsp;·&nbsp; <a href="NOTICE.md">Notice</a></p>
+
+# Contributing
 
 Thanks for helping keep the robots fighting. This page covers the development setup, the conventions the code
 follows, and how to check your changes.

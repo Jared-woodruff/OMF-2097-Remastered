@@ -1,4 +1,7 @@
-<p align="center"><img src="docs/media/doc-notice.jpg" alt="Notice" width="100%"></p>
+<p align="center"><a href="README.md#credits"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/1994/doc-notice.svg"><img src="docs/media/doc-notice.svg" alt="Notice" width="838"></picture></a></p>
+<p align="center"><a href="README.md">README</a>&nbsp;&nbsp;·&nbsp; <a href="docs/ROBOTS.md">The&nbsp;robots</a>&nbsp;&nbsp;·&nbsp; <a href="docs/MODDING.md">Modding</a>&nbsp;&nbsp;·&nbsp; <a href="docs/BUILDING.md">Building</a>&nbsp;&nbsp;·&nbsp; <a href="docs/ARCHITECTURE.md">Architecture</a>&nbsp;&nbsp;·&nbsp; <a href="docs/BLENDER_SPRITES.md">Blender&nbsp;sprites</a>&nbsp;&nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>&nbsp;&nbsp;·&nbsp; <b>Notice</b></p>
+
+# Notice
 
 **The remaster's source code** is released under the [MIT license](LICENSE).
 

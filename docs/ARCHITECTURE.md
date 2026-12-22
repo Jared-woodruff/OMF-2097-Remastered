@@ -1,4 +1,7 @@
-<p align="center"><img src="media/doc-architecture.jpg" alt="OMF 2097 Remastered: engine architecture" width="100%"></p>
+<p align="center"><a href="../README.md#under-the-hood"><picture><source media="(prefers-color-scheme: light)" srcset="media/1994/doc-architecture.svg"><img src="media/doc-architecture.svg" alt="Architecture" width="838"></picture></a></p>
+<p align="center"><a href="../README.md">README</a>&nbsp;&nbsp;·&nbsp; <a href="ROBOTS.md">The&nbsp;robots</a>&nbsp;&nbsp;·&nbsp; <a href="MODDING.md">Modding</a>&nbsp;&nbsp;·&nbsp; <a href="BUILDING.md">Building</a>&nbsp;&nbsp;·&nbsp; <b>Architecture</b>&nbsp;&nbsp;·&nbsp; <a href="BLENDER_SPRITES.md">Blender&nbsp;sprites</a>&nbsp;&nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contributing</a>&nbsp;&nbsp;·&nbsp; <a href="../NOTICE.md">Notice</a></p>
+
+# How the remaster is put together
 
 A TypeScript/WebGL2 reimplementation of One Must Fall 2097 that loads the original data files.
 Game logic is a faithful port of the reverse-engineered behavior documented by the open-source
@@ -69,11 +72,13 @@ OpenOMF project (MIT, https://github.com/omf2097/openomf); rendering and platfor
 ## Running
 
 - `npm run dev` then open http://localhost:5173/ (boots to the intro/menu).
-- Dev params: `?scene=MELEE` start at a scene; `?fight=0&h1=0&h2=5&p1=0&p2=1[&ai]` quick fight, and with `&seed=N`
-  the same fight every time (`game/quickFight.ts`: the computer on both sides, the match rules' defaults with
-  `&power=6,6`, `&speed=10`, `&hyper`; the README trailer's takes are recorded this way, their seeds found by
-  `src/gen/dev/trailerFights.test.ts`); `?credits=n` the credits from the n-th fight; `?training` training mode;
-  `?noaudio`; `?nopause` (fights keep running when the window loses focus); `?viewer` asset viewer.
+- Dev params: `?scene=MELEE` start at a scene (`?scene=MELEE&ai` the one-player game, from its robot select);
+  `?fight=0&h1=0&h2=5&p1=0&p2=1[&ai]` quick fight (naming one of the new robots or arenas loads their mod for that
+  visit), and with `&seed=N` the same fight every time (`game/quickFight.ts`: the computer on both sides, the match
+  rules' defaults with `&power=6,6`, `&speed=10`, `&hyper`; the README trailer's takes are recorded this way, their
+  seeds found by `src/gen/dev/trailerFights.test.ts`); `?credits=n` the credits from the n-th fight; `?training`
+  training mode; `?noaudio`; `?nopause` (fights keep running when the window loses focus); `?viewer` asset viewer.
+  They work in the web version too: the README's pictures link to its fights and screens this way.
 - Debug API in the page: `__omf.gs`, `__omf.step(ms)` (advance simulation; works when the tab is hidden),
   `__omf.key(code, down)` (simulate keys by `KeyboardEvent.code`), `await __omf.capture(name, w, h, crop?)` (renders a
   frame at w x h and saves `.captures/<name>.png` via the dev server — view it to check visuals),
@@ -487,7 +492,8 @@ the game cannot read from it (its name, special move names, which specials the c
 arena a scene file (BK), its widescreen background and a JSON file (texts, music, ambience, the original arena whose
 built-in rules it follows); a pilot a JSON file and PNG pictures. At start-up (`main.ts`, before the language)
 `loadMods()` reads the mods that come with the game (`mods/bundled.ts`: `public/mods/index.json` lists them, and a
-package is fetched only when its mod is on; the service worker keeps it by its signature) and the installed mods that
+package is fetched only when its mod is on or the page's address names its content, `addressNamesExtras`; the service
+worker keeps it by its signature) and the installed mods that
 are on, checks them like OMF Studio does, gives their content numbers (kept in localStorage by `<mod id>/<content id>`,
 because replays, records and the training setup save them; the new robots and arenas keep the numbers they had before
 they were a mod, `mods/extras.ts`) and registers it: files through `provideGenerated` (so robots get the
