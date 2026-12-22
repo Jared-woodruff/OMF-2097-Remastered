@@ -23,7 +23,7 @@ import { pixelHash } from '../video/hd/pixelHash';
 import { workshopRobot } from '../gen/workshop';
 import { GEN_ARENAS } from '../gen/scene/arenas';
 import { bundledEnabled, bundledMods, resetBundled, setBundledEnabled } from '../mods/bundled';
-import { EXTRAS_MOD_ID, testNamesExtras } from '../mods/extras';
+import { addressNamesExtras, EXTRAS_MOD_ID } from '../mods/extras';
 import { modContentId, resetModIds } from '../mods/ids';
 import { loadMods, modArena, modPictured, modRobot, modRobots, modState, registerModPackage, resetMods } from '../mods/registry';
 import { APP_VERSION } from '../platform/versionLabel';
@@ -102,17 +102,22 @@ describe.skipIf(!hasGameData || !hasExtras)('the new robots and arenas mod', () 
     expect(arenaList()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
-  it('an OMF Studio test naming one of its robots or arenas has it, even with the mod off (which it stays)', async () => {
-    const names = (q: string) => testNamesExtras(new URLSearchParams(q));
+  it('an address naming one of its robots or arenas (a link to a fight, an OMF Studio test) has it, even with the mod off (which it stays)', async () => {
+    const names = (q: string) => addressNamesExtras(new URLSearchParams(q));
+    expect([names('fight=0&h1=11&h2=1&ai'), names('fight=6&h1=0&h2=1'), names('fight=4&h1=0&h2=5&ai'), names('scene=menu')]).toEqual([true, true, false, false]);
     expect([names('modtest&h1=mod:a&h2=0&arena=6'), names('modtest&h1=mod:a&h2=12&arena=0'), names('modtest&h1=mod:a&h2=5&arena=mod:b')])
       .toEqual([true, true, false]);
     expect(await loadMods(true, [EXTRAS_MOD_ID])).toBe('There is no mod to test.');
     expect(modState(EXTRAS_MOD_ID)?.loaded).toBe(true);
     expect(arenaList()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect(bundledEnabled(EXTRAS_MOD_ID)).toBe(false);
-    // (only for tests)
     resetMods();
-    await loadMods(false, [EXTRAS_MOD_ID]);
+    expect(await loadMods(false, [EXTRAS_MOD_ID])).toBeNull();
+    expect(modState(EXTRAS_MOD_ID)?.loaded).toBe(true);
+    expect(bundledEnabled(EXTRAS_MOD_ID)).toBe(false);
+    // (and nobody else)
+    resetMods();
+    await loadMods();
     expect(modState(EXTRAS_MOD_ID)?.loaded).toBe(false);
   });
 

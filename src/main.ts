@@ -16,7 +16,7 @@ import { ModArtwork } from './mods/hdArt';
 import { MOVE } from './gen/fighter/moveset';
 import { arenaAvailable, arenaLook, modHarIds, pilotExists, pilotInfo, pilotNameOf } from './game/roster';
 import { loadBundled, loadMods, testContent } from './mods/registry';
-import { EXTRAS_MOD_ID, testNamesExtras } from './mods/extras';
+import { addressNamesExtras, EXTRAS_MOD_ID } from './mods/extras';
 import { installModFiles, ModsPage } from './mods/modsPage';
 import { MOD_EXTENSION } from './mods/package';
 import { loadStoredGameFiles, provideGameFiles } from './platform/gameData';
@@ -68,7 +68,7 @@ import { CustomTournamentsPage } from './game/tournament/customPage';
 import { CreditsRun, startCredits } from './game/credits/creditsRun';
 import { registerCustomTournaments } from './game/tournament/custom';
 import { ModeRun } from './game/modes/run';
-import { setupPlayerInput } from './game/scenes/mainmenu/menuMain';
+import { setupOnePlayer, setupPlayerInput } from './game/scenes/mainmenu/menuMain';
 import { MainMenuScene } from './game/scenes/mainmenu';
 import { FightCamera } from './video/camera';
 import { loadAnnouncer } from './audio/announcer';
@@ -205,11 +205,11 @@ async function main(): Promise<void> {
   }
   const { renderer, artIndex } = startGraphics();
   // The mods that are on: their robots, arenas and pilots join the game (src/mods): the ones that come with the game
-  // (the remaster's new robots and arenas) and the installed ones; ?modtest: OMF Studio's test fight, with the project
-  // it is testing (and the new robots and arenas when it names them).
+  // (the remaster's new robots and arenas, also when the address names one: a link to a fight with GLACIER has it) and
+  // the installed ones; ?modtest: OMF Studio's test fight, with the project it is testing.
   bootStatus(tr('LOADING THE MODS'), 0.82);
   const bootParams = new URLSearchParams(location.search);
-  const modTestError = await loadMods(bootParams.has('modtest'), testNamesExtras(bootParams) ? [EXTRAS_MOD_ID] : []);
+  const modTestError = await loadMods(bootParams.has('modtest'), addressNamesExtras(bootParams) ? [EXTRAS_MOD_ID] : []);
   loadSettings();
   // (the original game's texts in that language: its own language files, or their translations)
   setOriginalTextsLoader(loadOriginalTexts);
@@ -310,6 +310,8 @@ async function main(): Promise<void> {
     // (Studio's test: the computer on both sides)
     if (params.has('watch')) gs.setupAi(0);
   }
+  // ?scene=melee&ai: the one-player game from its robot select (without &ai, two players share the keyboard).
+  if (startScene === SceneId.MELEE && params.has('ai')) setupOnePlayer(gs);
   // ?training: straight into training mode with the last used setup.
   if (params.has('training')) {
     startScene = SceneId.MENU;

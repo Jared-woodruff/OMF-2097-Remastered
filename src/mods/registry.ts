@@ -179,10 +179,11 @@ export async function loadBundled(id: string): Promise<void> {
 }
 
 /**
- * Loads the installed mods that are on (at start-up), and with `test` the package OMF Studio is testing (over an
- * installed mod with its id) and the mods that come with the game it names (`bundled`: OMF Studio's test in one of the
- * new arenas, say, even with their mod off; the setting stays as it is). Never throws: a mod that fails is left out
- * with its reason (the test package's is returned).
+ * Loads the installed mods that are on (at start-up), the mods that come with the game the page's address names
+ * (`bundled`: a link to a fight with one of the new robots, or OMF Studio's test in one of the new arenas; even with
+ * their mod off, for this visit: the setting stays as it is), and with `test` the package OMF Studio is testing (over
+ * an installed mod with its id). Never throws: a mod that fails is left out with its reason (the test package's is
+ * returned).
  */
 export async function loadMods(test = false, bundled: string[] = []): Promise<string | null> {
   const installed = await listMods();
@@ -193,7 +194,7 @@ export async function loadMods(test = false, bundled: string[] = []): Promise<st
   for (const b of await bundledMods()) {
     if (installed.some((m) => m.id === b.id)) continue;
     states.set(b.id, { id: b.id, loaded: false, error: null });
-    if (bundledEnabled(b.id) || (test && bundled.includes(b.id))) await loadBundledMod(b);
+    if (bundledEnabled(b.id) || bundled.includes(b.id)) await loadBundledMod(b);
   }
   for (const rec of installed) {
     const state: ModState = { id: rec.id, loaded: false, error: null };

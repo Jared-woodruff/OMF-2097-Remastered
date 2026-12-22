@@ -16,16 +16,19 @@ export const EXTRAS_NUMBERS: Record<'robot' | 'arena', Record<string, number>> =
   arena: { orbital: 5, 'ice-cave': 6, rooftop: 7, abyss: 8 },
 };
 
-/** The number a mod's robot or arena keeps (`key`: "<mod id>/<folder name>"), or undefined. */
-/** Whether OMF Studio's test address (see main.ts) names a robot (h1, h2) or the arena of the mod, by number. */
-export function testNamesExtras(params: URLSearchParams): boolean {
+/**
+ * Whether the page's address names a robot (h1, h2) or the arena of the mod, by number: a fight's (?fight=6&h1=11, as a
+ * link on a web page starts it) or OMF Studio's test's (?modtest&arena=6; see main.ts).
+ */
+export function addressNamesExtras(params: URLSearchParams): boolean {
   const named = (key: string, kind: 'robot' | 'arena') => {
     const v = params.get(key);
     return v !== null && /^\d+$/.test(v) && Object.values(EXTRAS_NUMBERS[kind]).includes(Number(v));
   };
-  return named('h1', 'robot') || named('h2', 'robot') || named('arena', 'arena');
+  return named('h1', 'robot') || named('h2', 'robot') || named('arena', 'arena') || named('fight', 'arena');
 }
 
+/** The number a mod's robot or arena keeps (`key`: "<mod id>/<folder name>"), or undefined. */
 export function reservedNumber(kind: 'robot' | 'arena' | 'pilot', key: string): number | undefined {
   if (kind === 'pilot' || !key.startsWith(`${EXTRAS_MOD_ID}/`)) return undefined;
   const folder = key.slice(EXTRAS_MOD_ID.length + 1);

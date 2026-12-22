@@ -62,7 +62,8 @@ export class ReplayHud {
     const clip = s.markIn >= 0 || s.markOut >= 0
       ? '   ' + tr('CLIP {from}-{to}', { from: s.markIn >= 0 ? formatTicks(s.markIn, gs.speed) : tr('clip|START'), to: s.markOut >= 0 ? formatTicks(s.markOut, gs.speed) : tr('clip|END') })
       : '';
-    this.status.set(`${tr('REPLAY')}  ${state}${speed}${clip}${this.noteFrames > 0 ? `   ${this.note}` : ''}`);
+    // (a message takes the clip's place while it shows: there is no room for both beside the time)
+    this.status.set(`${tr('REPLAY')}  ${state}${speed}${this.noteFrames > 0 ? `   ${this.note}` : clip}`);
     this.status.draw(BAR_X, 177);
     if (this.noteFrames > 0) this.noteFrames--;
     this.time.set(`${formatTicks(Math.min(gs.tick, s.endTick), gs.speed)} / ${formatTicks(s.endTick, gs.speed)}`);
