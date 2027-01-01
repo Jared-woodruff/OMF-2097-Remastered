@@ -56,8 +56,6 @@ export function platesPage(c, root, pieces) {
     if (d.short) banner(`doc-${d.key}-phone`, { stage: d.stage, accent: s.accent, tag: 'ONE MUST FALL 2097', title: d.short, caption: s.name, at: s.phone }, PHONE);
   }
 
-  plate('social', 'social', 640, 24, '<b>THE 1994 ROBOT FIGHTER, REBUILT IN HD</b><i>FREE</i><b>WINDOWS, MAC, LINUX, WEB</b>');
-
   // ---- the title picture: the F2 key, and what is on either side of its line ----
   for (const [suffix, w, h] of [['', 78, 72], ['-phone', 58, 54]]) {
     plate(`key${suffix}`, `keycap ${suffix ? 'small' : ''}`, w, h, '<div class="cap3d"><b>F2</b></div>');
@@ -189,9 +187,6 @@ body { margin: 0; padding: 30px; display: flex; flex-wrap: wrap; gap: 30px; alig
 .stats b { left: 0; top: 0; font-weight: 800; font-size: 10.5px; line-height: 22px; letter-spacing: .06em; color: #b9c8ff; }
 .stats.line b { line-height: 18px; }
 
-.social { display: flex; align-items: center; justify-content: center; gap: 12px; background: rgba(3, 4, 18, .88); border-top: 1px solid #2b43c8; }
-.social b, .social i { position: static; white-space: nowrap; font-weight: 700; font-size: 11px; font-style: normal; letter-spacing: .05em; color: #cfe0ff; }
-.social i { font-weight: 800; color: #14100a; background: linear-gradient(#ffd97a, #ff9a2c); padding: 1px 9px; }
 
 /* how it works */
 .pipe .desk { inset: 0; clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);

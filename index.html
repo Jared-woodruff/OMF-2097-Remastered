@@ -3,13 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-    <title>One Must Fall 2097 Remastered</title>
+    <title>One Must Fall 2097 Remastered: Play Free in Your Browser</title>
     <link rel="icon" href="./favicon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="preload" href="./brand/logo.webp" as="image" />
     <meta name="theme-color" content="#000000" />
-    <meta name="description" content="One Must Fall 2097 Remastered: the 1994 robot fighting classic, rebuilt in HD." />
+    <meta name="description" content="Play One Must Fall 2097 online, free: the 1994 MS-DOS robot fighting game, remastered in HD. Nothing to install, no account. Keyboard, gamepad or touch." />
+    <!-- For search engines, and for wherever the web version's link is shared (tools/web-dist.mjs puts the picture there). -->
+    <link rel="canonical" href="https://jared-woodruff.github.io/OMF-2097-Remastered/" />
+    <meta name="robots" content="max-image-preview:large" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="One Must Fall 2097 Remastered" />
+    <meta property="og:title" content="One Must Fall 2097 Remastered: Play Free in Your Browser" />
+    <meta property="og:description" content="Play One Must Fall 2097 online, free: the 1994 MS-DOS robot fighting game, remastered in HD. Nothing to install, no account. Keyboard, gamepad or touch." />
+    <meta property="og:url" content="https://jared-woodruff.github.io/OMF-2097-Remastered/" />
+    <meta property="og:image" content="https://jared-woodruff.github.io/OMF-2097-Remastered/social-preview.jpg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="JAGUAR in front of a desert sunset, its left half in the pixels of 1994, its right half remastered in HD" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["VideoGame", "WebApplication"],
+        "name": "One Must Fall 2097 Remastered",
+        "alternateName": ["OMF 2097 Remastered", "OMF 2097"],
+        "url": "https://jared-woodruff.github.io/OMF-2097-Remastered/",
+        "sameAs": ["https://omf-2097.com/", "https://github.com/Jared-woodruff/OMF-2097-Remastered"],
+        "description": "Play One Must Fall 2097 online, free: the 1994 MS-DOS robot fighting game, remastered in HD. Nothing to install, no account. Keyboard, gamepad or touch.",
+        "image": "https://jared-woodruff.github.io/OMF-2097-Remastered/social-preview.jpg",
+        "genre": "Fighting game",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and WebGL2",
+        "gamePlatform": ["Web browser", "Windows", "macOS", "Linux"],
+        "playMode": ["SinglePlayer", "MultiPlayer"],
+        "inLanguage": ["en", "de", "ja", "zh", "ko", "hi", "bn", "es", "pt", "fr", "ar", "ru", "da", "sv"],
+        "isAccessibleForFree": true,
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+        "author": {"@type": "Person", "name": "Jared Woodruff", "url": "https://github.com/Jared-woodruff"},
+        "isBasedOn": {"@type": "VideoGame", "name": "One Must Fall: 2097", "datePublished": "1994", "gamePlatform": "MS-DOS", "creator": {"@type": "Organization", "name": "Diversions Entertainment"}, "publisher": {"@type": "Organization", "name": "Epic MegaGames"}, "sameAs": "https://en.wikipedia.org/wiki/One_Must_Fall:_2097"}
+      }
+    </script>
     <style>
       html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
       body { display: flex; align-items: center; justify-content: center; }
@@ -68,19 +104,30 @@
       #boot .foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between;
               padding: 0 max(16px, 1.6vw) max(12px, 1.6vh); font-weight: 600; font-size: clamp(9px, .7vw, 12px);
               letter-spacing: .18em; text-transform: uppercase; color: rgba(190, 205, 240, .55); }
+      #boot .nojs { margin: clamp(22px, 4.5vh, 44px) 0 0; padding: .7em 1.4em; border-radius: 6px; background: rgba(3, 5, 13, .88); text-align: center; font-size: clamp(14px, 1.2vw, 20px); line-height: 1.6; pointer-events: auto; }
+      #boot .nojs a { color: #ffd97a; }
       #boot.is-error .status .text { color: #ff8a7a; letter-spacing: .06em; }
       #boot.is-error .fill { background: #ff5a4a; box-shadow: 0 0 14px #ff5a4a; }
       @media (prefers-reduced-motion: reduce) { #boot .floor, #boot .shine, #boot .fill::after { animation: none; } }
     </style>
+    <noscript><style>#boot .meter, #boot .status, #boot .tip { display: none; }</style></noscript>
   </head>
   <body>
-    <canvas id="screen" tabindex="0"></canvas>
+    <canvas id="screen" tabindex="0">
+      <h1>One Must Fall 2097 Remastered</h1>
+      <p>The giant robot fighting game of 1994, made for MS-DOS by Diversions Entertainment and published by Epic MegaGames,
+        rebuilt in HD around its original files. It plays right here, free, with a keyboard, a gamepad or a touch screen:
+        eleven robots, ten pilots and Major Kreissack, tournaments, two players on one computer, a training lab, replays and
+        mods. F2 switches between the remastered picture and the pixels of 1994.</p>
+    </canvas>
     <div id="boot">
       <div class="sky"></div><div class="floor"></div><div class="horizon"></div><div class="scan"></div>
       <div class="center">
         <div class="logo-wrap"><img class="logo" src="./brand/logo.webp" alt="One Must Fall 2097 Remastered" /><div class="shine"></div></div>
         <div class="meter"><div class="track"><i class="fill"></i></div></div>
         <div class="status"><span class="text">LOADING</span><span class="pct">0%</span></div>
+        <noscript><p class="nojs">The game needs JavaScript: turn it on for this page, or
+          <a href="https://github.com/Jared-woodruff/OMF-2097-Remastered/releases/latest">download the game</a> for Windows, macOS or Linux.</p></noscript>
       </div>
       <div class="tip"><b>TIP</b><span class="tip-text"></span></div>
       <div class="foot"><span>An unofficial fan remaster &middot; free, always</span><span class="ver"></span></div>

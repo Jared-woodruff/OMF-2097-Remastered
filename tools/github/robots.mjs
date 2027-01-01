@@ -59,10 +59,13 @@ export function robotsPage(facts) {
 <p align="center"><a href="../README.md#the-original">${both('doc-robots', 'The robots')}</a></p>
 ${pages('The robots')}
 
-# The robots
+<a id="the-robots"></a>
 
-Click a robot, and your browser starts a fight with it. Its moves are written the way the game's own move lists write
-them: the directions for a robot facing right (facing left, they swap sides), then <kbd>P</kbd> for punch or
+# One Must Fall 2097 robots: the full move list
+
+Every special move and finisher of all fifteen robots, the eleven of 1994 and the remaster's four, with the pilots who
+fly them. Click a robot, and your browser starts a fight with it. Its moves are written the way the game's own move lists
+write them: the directions for a robot facing right (facing left, they swap sides), then <kbd>P</kbd> for punch or
 <kbd>K</kbd> for kick. A dot is the stick let go for a moment. The finishing moves (scrap, destruction, Fire &amp; Ice)
 are for a fight you've just won.
 

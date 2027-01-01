@@ -1,7 +1,7 @@
 <p align="center"><a href="../README.md#under-the-hood"><picture><source media="(prefers-color-scheme: light)" srcset="media/1994/doc-architecture.svg"><img src="media/doc-architecture.svg" alt="Architecture" width="838"></picture></a></p>
 <p align="center"><a href="../README.md">README</a>&nbsp;&nbsp;·&nbsp; <a href="ROBOTS.md">The&nbsp;robots</a>&nbsp;&nbsp;·&nbsp; <a href="MODDING.md">Modding</a>&nbsp;&nbsp;·&nbsp; <a href="BUILDING.md">Building</a>&nbsp;&nbsp;·&nbsp; <b>Architecture</b>&nbsp;&nbsp;·&nbsp; <a href="BLENDER_SPRITES.md">Blender&nbsp;sprites</a>&nbsp;&nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contributing</a>&nbsp;&nbsp;·&nbsp; <a href="../NOTICE.md">Notice</a></p>
 
-# How the remaster is put together
+# How One Must Fall 2097 Remastered is put together
 
 A TypeScript/WebGL2 reimplementation of One Must Fall 2097 that loads the original data files.
 Game logic is a faithful port of the reverse-engineered behavior documented by the open-source

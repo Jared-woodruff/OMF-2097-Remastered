@@ -32,7 +32,7 @@ async function main(): Promise<void> {
   } catch {
     // (names of the originals are only shown in lists)
   }
-  document.title = `OMF Studio${APP_VERSION ? ` ${APP_VERSION}` : ''}`;
+  document.title = `OMF Studio${APP_VERSION ? ` ${APP_VERSION}` : ''}: the One Must Fall 2097 mod editor`;
   const app = new StudioApp(root);
   // For automated checks (like the game's window.__omf).
   (window as unknown as { __studio: StudioApp }).__studio = app;

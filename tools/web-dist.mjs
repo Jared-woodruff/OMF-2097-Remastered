@@ -27,6 +27,8 @@ if (lean) {
 } else if (!fs.existsSync(path.join(dist, 'gamedata', 'manifest.json'))) {
   console.warn('warning: dist/ has no game data (public/gamedata/ is missing): players will be asked for their copy.');
 }
+// The picture that the pages show where their links are shared (their og:image).
+fs.copyFileSync(path.join(root, 'docs', 'media', 'social-preview.jpg'), path.join(dist, 'social-preview.jpg'));
 let bytes = 0;
 const walk = (d) => {
   for (const f of fs.readdirSync(d, { withFileTypes: true })) {

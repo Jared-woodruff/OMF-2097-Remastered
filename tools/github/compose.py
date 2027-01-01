@@ -415,47 +415,10 @@ def hero(suffix):
 
 
 def social(_):
-    """The repository's picture where its link is shared (1280 x 640, GitHub's own size): the title picture, held still."""
-    W, H, cw, ch = 1280, 640, 4, 4.8                      # (one of 1994's pixels)
-    x0, y0, slant = 119, 63, 42
-    halves = []
-    for look in ('vga', 'hd'):
-        hd = look == 'hd'
-        sx, sy = (art.SX, art.SY) if hd else (1, 1)
-        soft = Image.LANCZOS if hd else Image.NEAREST
-        arena = art.hd_arena(4) if hd else art.classic_arena(4)
-        im = arena.crop((x0 * sx, y0 * sy, (x0 + W // cw) * sx, 200 * sy)).resize((W, round((200 - y0) * ch)), soft).crop((0, 0, W, H)).convert('RGBA')
-        emblem = art.scene_sprite('MELEE', 5, 1, look)
-        ew, eh = round(153 * cw * .84), round(95 * ch * .84)
-        emblem = emblem.resize((ew, eh), soft)
-        im.alpha_composite(emblem, ((W - ew) // 2, 14))
-        for robot, x, flip in ((0, 172, False), (5, W - 172, True)):
-            frame, ox, oy = (art.hd_frame if hd else art.classic_frame)(robot, art.IDLE, 0, colors(robot))
-            w, h = round(frame.width * cw / sx), round(frame.height * ch / sy)
-            left = ox * cw / sx
-            frame = (frame.transpose(Image.FLIP_LEFT_RIGHT) if flip else frame).resize((w, h), soft)
-            im.alpha_composite(frame, (round(x + (-left - w if flip else left)), round(574 + oy * ch / sy)))
-        halves.append(im)
-    over = Image.new('L', (W, H), 0)
-    ImageDraw.Draw(over).polygon([(W // 2 + slant, 0), (W, 0), (W, H), (W // 2 - slant, H)], fill=255)
-    im = Image.composite(halves[1], halves[0], over)
-    big = Image.new('RGBA', (W * 2, H * 2))
-    line = [(W + slant * 2, 0), (W - slant * 2, H * 2)]
-    ImageDraw.Draw(big).line(line, fill=(143, 220, 255, 80), width=32)
-    im.alpha_composite(big.resize((W, H), Image.LANCZOS))
-    big = Image.new('RGBA', (W * 2, H * 2))
-    ImageDraw.Draw(big).line(line, fill=(255, 255, 255, 255), width=8)
-    im.alpha_composite(big.resize((W, H), Image.LANCZOS))
-    foot = plate('social')
-    key = plate('key')
-    kx, ky = (W - key.width) // 2, H - foot.height - key.height - 6
-    im.alpha_composite(foot, (0, H - foot.height))
-    im.alpha_composite(key, (kx, ky))
-    for name, side in (('year-old', -1), ('year-now', 1)):
-        y = plate(name)
-        im.alpha_composite(y, (W // 2 + side * (key.width // 2 + 16) - (y.width if side < 0 else 0), ky + (key.height - y.height) // 2 - 6))
+    """The repository's picture where its link is shared: see social.py."""
+    from social import draw
     file = os.path.join(OUT, 'social-preview.jpg')
-    im.convert('RGB').save(file, quality=90, optimize=True)
+    draw(file)
     return 'social', os.path.getsize(file)
 
 
