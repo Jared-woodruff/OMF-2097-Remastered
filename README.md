@@ -2,11 +2,12 @@
   <a href="https://jared-woodruff.github.io/OMF-2097-Remastered/"><picture><source media="(max-width: 600px)" srcset="docs/media/hero-phone.svg"><img src="docs/media/hero.svg" alt="One Must Fall 2097 Remastered: JAGUAR and KATANA face each other in the Desert. The F2 key goes down, and the picture turns from the pixels of 1994 into the remaster, and back" width="838"></picture></a>
 </p>
 
-<h1 align="center">32 years apart. One key away.</h1>
+<h1 align="center">One Must Fall 2097 Remastered</h1>
 
 <p align="center">
-  <b>One Must Fall 2097</b>, the robot fighting classic of 1994, rebuilt in HD around its original files.<br>
-  Free, on Windows, macOS, Linux and in any browser.
+  <b>32 years apart. One key away.</b><br>
+  The giant robot fighting game of 1994, made for MS-DOS, rebuilt in HD around its original files.<br>
+  Play it free in your browser, or download it for Windows, macOS, Linux and the Steam Deck.
 </p>
 
 <p align="center">
@@ -128,7 +129,7 @@ https://github.com/user-attachments/assets/d54e20f6-d5cb-4679-bc40-b049ac0770e3
 <a id="play"></a>
 <p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme:light)" srcset="docs/media/1994/round-play-phone.svg"><source media="(max-width: 600px)" srcset="docs/media/round-play-phone.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/1994/round-play.svg"><img src="docs/media/round-play.svg" alt="Round 1: Play" width="838"></picture></p>
 
-## Play now, or take it home
+## Play it online, or take it home
 
 **[Play it in your browser](https://jared-woodruff.github.io/OMF-2097-Remastered/)**, on a computer, a tablet or a phone. There is nothing to install, and once it has
 loaded it works offline. Or download the whole game in one file, ready to run from anywhere:
@@ -237,6 +238,78 @@ the F keys
 Games used to come with a booklet, so this one does too: [32 pages](docs/manual/OMF-2097-Remastered-Manual.pdf) with the story, the controls, how to fight,
 every robot's moves, the pilots, the arenas and tips from the pros. Page 2 is a quick start.
 
+### Questions, answered
+
+<details name="faq">
+<summary><b>Does One Must Fall 2097 run on Windows 11?</b></summary>
+
+This version does, and on Windows 10, macOS 12 and later, Linux and the Steam Deck. It needs neither DOSBox nor the
+original game: the files of 1994 come with it. In a browser it needs WebGL2, which today's browsers have.
+
+</details>
+
+<details name="faq">
+<summary><b>Can I play it online?</b></summary>
+
+Yes: [the whole game runs in your browser](https://jared-woodruff.github.io/OMF-2097-Remastered/), with nothing to
+install. Two players share one computer, or meet [on their own network](#user-content-lan) in the desktop app. Fights
+over the internet are coming.
+
+</details>
+
+<details name="faq">
+<summary><b>Is it on Steam, and does it run on the Steam Deck?</b></summary>
+
+It isn't in the Steam store, but it runs on the Deck: download the Linux x64 AppImage and add it to Steam as a non-Steam
+game. Started from Steam, it plays with [the Deck's own controls](#user-content-controllers).
+
+</details>
+
+<details name="faq">
+<summary><b>Does it run on Android phones, iPhones and tablets?</b></summary>
+
+In their browser, yes: [open the game](https://jared-woodruff.github.io/OMF-2097-Remastered/) and touch the screen,
+and a stick and the buttons appear. Once it has loaded, it works offline, too.
+
+</details>
+
+<details name="faq">
+<summary><b>Is it really free?</b></summary>
+
+Yes. *One Must Fall 2097* has been freeware since 1999: anyone may share it, nobody may charge for it. The same goes for
+the remaster, and its source code is [MIT licensed](LICENSE). No ads, no account, no purchases. The details are in
+[NOTICE.md](NOTICE.md).
+
+</details>
+
+<details name="faq">
+<summary><b>Where is the move list, and how do special moves work?</b></summary>
+
+[Every robot's special moves and finishers](docs/ROBOTS.md) have a page of their own, and the pause menu lists them, too.
+Each is a quick motion, then a button: JAGUAR's Concussion Cannon is <kbd>↙︎&nbsp;←&nbsp;&nbsp;<b>P</b></kbd>. With one-press
+specials, on from the start, a single button does it.
+
+</details>
+
+<details name="faq">
+<summary><b>Are there cheats and secrets?</b></summary>
+
+All of 1994's. Two secret opponents hide in the one-player game, and [this is how to find them](#user-content-fire-and-ice).
+The others are on [omf-2097.com/secrets](https://omf-2097.com/secrets/).
+
+</details>
+
+<details name="faq">
+<summary><b>Is this OpenOMF?</b></summary>
+
+No. [OpenOMF](https://github.com/omf2097/openomf) is a project of its own, an open-source engine for the 1994 game's
+files. The remaster follows its reverse engineering, and has its own engine, the HD artwork, new robots and arenas, and
+OMF Studio.
+
+</details>
+
+More answers are on [omf-2097.com/faq](https://omf-2097.com/faq/).
+
 <p align="right"><a href="#choose-your-stage">All stages</a>&nbsp;&nbsp;·&nbsp; <a href="#press-f2"><b>Round 2: Press F2&nbsp;→</b></a></p>
 
 <br>
@@ -303,8 +376,8 @@ Click one, and your browser starts a fight with it.
   <a href="https://jared-woodruff.github.io/OMF-2097-Remastered/?fight=4&amp;h1=10&amp;p1=10&amp;h2=2&amp;p2=2&amp;ai"><picture><source media="(max-width: 600px) and (prefers-color-scheme:light)" srcset="docs/media/1994/robot-nova.svg" width="104" height="144"><source media="(max-width: 600px)" srcset="docs/media/robot-nova.svg" width="104" height="144"><source media="(prefers-color-scheme: light)" srcset="docs/media/1994/robot-nova.svg"><img src="docs/media/robot-nova.svg" alt="Fight with NOVA in your browser" width="134"></picture></a>
 </p>
 
-Every move of theirs is on [the robots' page](docs/ROBOTS.md), and so are the ten pilots who fly them, and the one who
-waits at the end:
+Every special move and finisher of theirs is on [the robots' page](docs/ROBOTS.md), and so are the ten pilots who fly
+them, and the one who waits at the end:
 
 <p align="center">
   <a href="docs/ROBOTS.md#the-pilots"><picture><source media="(prefers-color-scheme: light)" srcset="docs/media/1994/pilot-0.svg"><img src="docs/media/pilot-0.svg" alt="Crystal" width="71"></picture></a>
@@ -539,7 +612,7 @@ their renders by an image generation model.
 <a id="mods"></a>
 <p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme:light)" srcset="docs/media/1994/round-mods-phone.svg"><source media="(max-width: 600px)" srcset="docs/media/round-mods-phone.svg"><source media="(prefers-color-scheme: light)" srcset="docs/media/1994/round-mods.svg"><img src="docs/media/round-mods.svg" alt="Round 6: Mods and Studio" width="838"></picture></p>
 
-## Make your own
+## Make your own robots and arenas
 
 <p align="center">
   <a href="https://jared-woodruff.github.io/OMF-2097-Remastered/studio.html"><img src="docs/media/studio.webp" alt="OMF Studio: a mod with four robots and four arenas, the frames of a special move, a bolt drawn onto a sprite, and the test fight in the game" width="838"></a>
@@ -568,7 +641,7 @@ editor are explained in [docs/MODDING.md](docs/MODDING.md).
 
 ## Build it yourself
 
-The game data and the HD artwork come with the repository, so it takes a minute to get it running:
+The source code, the game data and the HD artwork are all here, so it takes a minute to get it running:
 
 ```sh
 git clone https://github.com/Jared-woodruff/OMF-2097-Remastered.git

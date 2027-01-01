@@ -35,6 +35,7 @@ const outAt = args.indexOf('--out');
 if (outAt >= 0 && !args[outAt + 1]) throw new Error('--out <folder>: which folder?');
 const OUT = outAt >= 0 ? path.resolve(args[outAt + 1]) : path.join(ROOT, 'docs/media');
 const only = args.filter((a, i) => !a.startsWith('--') && (outAt < 0 || i !== outAt + 1));
+fs.mkdirSync(OUT, { recursive: true });
 
 function run(cmd, argv, env = {}) {
   const r = spawnSync(cmd, argv, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, OMF_GITHUB_FACTS: FACTS, PYTHONIOENCODING: 'utf8', ...env } });

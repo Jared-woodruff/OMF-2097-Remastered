@@ -1,7 +1,7 @@
 <p align="center"><a href="../README.md#under-the-hood"><picture><source media="(prefers-color-scheme: light)" srcset="media/1994/doc-building.svg"><img src="media/doc-building.svg" alt="Building" width="838"></picture></a></p>
 <p align="center"><a href="../README.md">README</a>&nbsp;&nbsp;·&nbsp; <a href="ROBOTS.md">The&nbsp;robots</a>&nbsp;&nbsp;·&nbsp; <a href="MODDING.md">Modding</a>&nbsp;&nbsp;·&nbsp; <b>Building</b>&nbsp;&nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a>&nbsp;&nbsp;·&nbsp; <a href="BLENDER_SPRITES.md">Blender&nbsp;sprites</a>&nbsp;&nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contributing</a>&nbsp;&nbsp;·&nbsp; <a href="../NOTICE.md">Notice</a></p>
 
-# Building the remaster
+# Building One Must Fall 2097 Remastered
 
 ## Prerequisites
 
@@ -245,8 +245,9 @@ of them take about two minutes, three the first time: the pieces they are put to
 The README itself is written by hand. Its links open folded parts through `#user-content-<id>`: with the id alone,
 GitHub scrolls to a closed fold.
 
-The social preview (`docs/media/social-preview.jpg`, 1280 × 640) is set in the repository's settings (General ›
-Social preview): GitHub has no other way to set it.
+The social preview (`docs/media/social-preview.jpg`, 1280 × 640, drawn by `social.py`) is set in the repository's settings
+(General › Social preview): GitHub has no other way to set it. The web version shows the same picture where its links are
+shared.
 
 ## Web
 

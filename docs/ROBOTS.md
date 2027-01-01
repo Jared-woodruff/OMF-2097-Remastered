@@ -3,10 +3,13 @@
 <p align="center"><a href="../README.md#the-original"><picture><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="media/1994/doc-robots-phone.svg"><source media="(max-width: 600px)" srcset="media/doc-robots-phone.svg"><source media="(prefers-color-scheme: light)" srcset="media/1994/doc-robots.svg"><img src="media/doc-robots.svg" alt="The robots"></picture></a></p>
 <p align="center"><a href="../README.md">README</a>&nbsp;&nbsp;·&nbsp; <b>The&nbsp;robots</b>&nbsp;&nbsp;·&nbsp; <a href="MODDING.md">Modding</a>&nbsp;&nbsp;·&nbsp; <a href="BUILDING.md">Building</a>&nbsp;&nbsp;·&nbsp; <a href="ARCHITECTURE.md">Architecture</a>&nbsp;&nbsp;·&nbsp; <a href="BLENDER_SPRITES.md">Blender&nbsp;sprites</a>&nbsp;&nbsp;·&nbsp; <a href="../CONTRIBUTING.md">Contributing</a>&nbsp;&nbsp;·&nbsp; <a href="../NOTICE.md">Notice</a></p>
 
-# The robots
+<a id="the-robots"></a>
 
-Click a robot, and your browser starts a fight with it. Its moves are written the way the game's own move lists write
-them: the directions for a robot facing right (facing left, they swap sides), then <kbd>P</kbd> for punch or
+# One Must Fall 2097 robots: the full move list
+
+Every special move and finisher of all fifteen robots, the eleven of 1994 and the remaster's four, with the pilots who
+fly them. Click a robot, and your browser starts a fight with it. Its moves are written the way the game's own move lists
+write them: the directions for a robot facing right (facing left, they swap sides), then <kbd>P</kbd> for punch or
 <kbd>K</kbd> for kick. A dot is the stick let go for a moment. The finishing moves (scrap, destruction, Fire &amp; Ice)
 are for a fight you've just won.
 
